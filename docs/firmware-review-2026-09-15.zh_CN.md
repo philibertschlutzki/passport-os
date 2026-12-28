@@ -1,96 +1,96 @@
-[English](firmware-review-2026-09-15.md) · 简体中文
+[English](firmware-review-2026-09-15.md) · English (zh_CN file)
 
-# Passport OS 固件检阅与优化记录
+# Passport OS Firmware Review and Optimization Log
 
-日期：2026-09-15。审查基线：`manchunx7-bit/passport-os`，`main`，提交 `e5dd58223d62c2be5de6ffcb370b0fcb7b04b11d`。
+Date: 2026-09-15. Review baseline: `manchunx7-bit/passport-os`, `main`, commit `e5dd58223d62c2be5de6ffcb370b0fcb7b04b11d`.
 
-## 当前结论
+## Current Conclusion
 
-已完成一轮源码检阅、跨页面视觉统一和功能修复，并通过 ESP-IDF 5.5.3 完整编译、镜像合并与分区保护校验。修改已提交到 `feature/retro-firmware-20260915`，见[草稿 PR #1](https://github.com/manchunx7-bit/passport-os/pull/1)。**构建通过，真机验收尚未完成。** 主分支未合并。
+A round of source code review, cross-page visual unification, and functional fixes has been completed, passing a full ESP-IDF 5.5.3 build, image merge, and partition protection verification. Changes were committed to `feature/retro-firmware-20260915`; see [draft PR #1](https://github.com/manchunx7-bit/passport-os/pull/1). **Build passed; real-hardware acceptance is not yet complete.** Not merged into `main`.
 
-项目具备清晰的应用分层、共享 BSP、独立游戏逻辑和现成的固件分区校验。主要短板是视觉实现分叉、部分“已修复”注释与实际行为不一致，以及工程检查入口失效。继续增加页面装饰之前，应先使现有功能和验证流程可靠。
+The project has clear app layering, a shared BSP, independent game logic, and existing firmware partition checks. The main weaknesses were diverging visual implementations, several "fixed" comments that did not match actual behavior, and broken engineering check entry points. Before adding more page decoration, existing functionality and verification workflows should be made reliable.
 
-范围包括启动流程、应用注册与切换、首页资料与天气、收音机及配网、两套语音功能、两个游戏、共享 UI、构建与验证脚本。以源代码和原有 CI 日志为依据；没有在硬件上运行，不能据此证明音频、无线网络、显示 DMA 或所有并发路径安全。
+Scope includes boot flow, app registration and switching, home profile and weather, radio and Wi-Fi provisioning, both voice features, both games, shared UI, and build/verification scripts. Findings are based on source code and original CI logs; nothing was run on hardware, so this does not prove audio, wireless networking, display DMA, or all concurrent paths are safe.
 
-## 已落实的视觉修改
+## Visual Changes Implemented
 
-以首页原有的绿磷光终端为基准：近黑绿底、分层暗绿面板、磷光正文、较明亮的次级文字、琥珀选中标记、方角细框。没有新增字体文件或全屏位图缓冲。游戏角色和方块继续使用有辨识作用的颜色。
+Anchored on the home screen's green-phosphor terminal aesthetic: near-black green background, layered dark-green panels, phosphor body text, brighter secondary text, amber selection indicators, and sharp-cornered thin borders. No new font files or full-screen bitmap buffers were added. Game characters and blocks continue to use distinguishable colors.
 
-| 页面 | 原有问题 | 本轮改动 |
+| Page | Previous issue | Changes in this round |
 | --- | --- | --- |
-| 开机 | 光标在完整标题上移动，未真正逐字揭示；宽度写死 | 根据真实标题布局计算遮罩与光标位置，随进度揭示文字 |
-| 首页 | 与其他应用配色来源分离，次级绿字偏暗 | 接入共享调色板，提高次级文字亮度，保留人像、时钟与底部艺术图 |
-| 应用抽屉 | 单独维护颜色；图标内部仍用浅纸色；底部重复阴影字 | 使用同一调色板、暗底图标、单一提示标签 |
-| 系统设置 | 蓝天草地与磷光桌面割裂，选中行依赖亮黄整块 | 暗绿行卡、琥珀边框、统一提示；应用名称显示为“设置” |
-| AI 语音各状态页 | 纸卡背景与全机分裂；标题被全局顶栏遮挡；时间挤占电池文字 | 深色面板与状态徽章；标题移到顶栏下；时钟移到独立位置；正文与背景颜色分开处理 |
-| 小智 | 浅色消息面板、圆角状态栏与其它页面不一致 | 方角终端消息区、统一提示、移除独立阴影对象 |
-| 收音机及全部设置/配网子页 | 蓝黑底与首页不同；选中态文字对比不足 | 共用绿色底色与面板，保留琥珀调谐刻度；选中框统一；中文 SSID 改用更完整的现有字库 |
-| 两个游戏 | 蓝天草地与其他应用不同 | 统一背景、标题、结果面板和提示；保留游戏对象颜色 |
-| 手机配置页和配网成功页 | 现代圆角、渐变与设备不一致 | 终端配色、方角、等宽字体、可见键盘焦点和减少动画设置 |
+| Boot | Cursor moved over the full title without actually revealing characters one by one; width was hardcoded | Compute mask and cursor position from the real title layout, revealing text progressively |
+| Home | Separate color source from other apps; secondary green text was too dim | Connected to the shared palette, brightened secondary text, kept portrait, clock, and bottom artwork |
+| App drawer | Maintained its own colors; icon interiors still used light paper color; duplicated shadow text at the bottom | Uses the same palette, dark-background icons, and a single hint label |
+| System settings | Blue sky and grass clashed with the phosphor desktop; selected row relied on a bright yellow solid block | Dark-green row cards, amber border, unified hint; app name displayed as "Settings" |
+| AI Voice state pages | Paper-card background clashed with the rest of the OS; title covered by global top bar; time crowded battery text | Dark panel and status badge; title moved below top bar; clock moved to a separate position; foreground and background colors separated |
+| Xiaozhi | Light message panel and rounded status bar inconsistent with other pages | Sharp-cornered terminal message area, unified hints, removed standalone shadow object |
+| Radio and all settings/provisioning subpages | Blue-black background differed from home; low contrast on selected text | Shared green background and panels, keeping amber tuning scale; unified selection box; switched Chinese SSIDs to a more complete existing font |
+| Both games | Blue sky and grass differed from other apps | Unified background, title, result panel, and hints; kept game object colors |
+| Mobile config page and provisioning success page | Modern rounded corners and gradients clashed with the device | Terminal palette, sharp corners, monospace font, visible keyboard focus, and reduced-motion support |
 
-共享背景删除了云、星星、花草、萤火虫及持续动画；不再保留“最近一个背景页面”的对象指针。昼夜接口保留，但不再自动切换为蓝天或夜景。**待机电流与实际内存收益尚未测量。**
+The shared background removed clouds, stars, flowers/grass, fireflies, and continuous animations; it no longer keeps an object pointer to the "last background page." The day/night API is preserved, but no longer automatically switches to blue sky or night scene. **Standby current and actual memory savings have not yet been measured.**
 
-## 已修复的功能问题
+## Functional Bugs Fixed
 
-| 优先级 | 问题与影响 | 修改 |
+| Priority | Issue and impact | Fix |
 | --- | --- | --- |
-| 高 | 保存资料的网页 POST 没带 token，正常保存也会被拒绝 | 补齐请求参数；使用真实网页脚本进行回归验证 |
-| 高 | 头像 POST 漏做 token 校验；鉴权失败实际返回 400 | 补齐校验并正确返回 401；查询参数按键解析并检查完整数字格式 |
-| 高 | 唤醒时只吞掉 PRESS，后续 CLICK/LONG 仍可能操作应用 | 吞掉整个唤醒手势，直到下一次新的 PRESS 才恢复输入 |
-| 高 | 页面 stop/start 与 on_key 可并发访问应用资源；等锁后未复查目标 | 应用切换与按键分发共用递归生命周期锁；获得锁后复查目标；活动 ID 使用原子变量 |
-| 中 | LVGL 锁未获取也标记“已熄屏”；休眠等待期间可能忽略新操作 | 仅成功执行休眠后更新状态，持锁后重新检查最近活动时间；唤醒显示操作也持锁 |
-| 中 | 小智长文本先截断后追加，单段超长消息仍可能膨胀；按字节截断会切坏中文 | 将保留内容限制在 1200 字节内，在 UTF-8 字符边界截取尾部，同时限制直接设置与追加路径 |
-| 中 | 资料字段被静默截短，可能切断中文；结构体字符串检查可能越界读取 | 超长字段拒绝保存；固定数组使用有界长度检查 |
-| 中 | 编辑城市后仍带着上一城市的经纬度 | 城市发生编辑后清空坐标，要求重新定位 |
-| 中 | Wi-Fi 高优先级任务可能在创建者发布句柄之前结束；任务创建失败留在连接页 | 发布句柄后通过通知启动任务；创建失败恢复可重试页面；状态变量改为原子类型 |
-| 中 | 配网成功延时结束后可能把已离开的页面切回抽屉 | 在切换前重新检查页面是否仍活跃；这不等于完全解决所有配网重入竞态 |
-| 低 | 俄罗斯方块下一块预览总是黄色 | 暴露下一块颜色编号，预览显示对应颜色 |
-| 工程 | 原有 CI 因脚本没有执行权限而退出，尚未编译 | 恢复构建、验证和 actionlint 安装脚本执行位 |
-| 工程 | 静态验证引用不存在的测试及旧文件路径 | 补上回归测试、修正路径、增加可单独运行的主机测试入口 |
-| 工程 | 收音机与共享字体头重复声明时 C/C++ 链接属性冲突 | 收音机复用共享字体声明，消除完整编译中的冲突 |
-| 工程 | 离线镜像合并收到 `--flash_size detect` 而失败 | 使用明确的 8MB Flash 配置；芯片和分区布局不变 |
-| 工程 | 固件校验器仍引用旧项目二进制名称及旧分区地址 | 对齐实际 `passport-os.bin` 和 `partitions.csv`，补充布局一致性回归测试，保留 cardid 和末尾 recovery 区域保护 |
+| High | Profile-saving web POST omitted the token, causing normal saves to be rejected | Added missing request parameter; regression-tested with the real webpage script |
+| High | Avatar POST missed token validation; auth failure actually returned 400 | Added validation and returned 401 properly; parsed query parameters by key and checked full numeric format |
+| High | Wake gesture only swallowed `PRESS`, allowing subsequent `CLICK`/`LONG` to trigger app actions | Swallow the entire wake gesture until the next new `PRESS` before resuming input |
+| High | Page `stop`/`start` and `on_key` could concurrently access app resources; target was not rechecked after acquiring lock | Shared a recursive lifecycle lock between app switching and key dispatch; recheck target after acquiring lock; made active ID atomic |
+| Medium | Marked screen as "off" even when LVGL lock was not acquired; sleep wait could ignore new activity | Only update state after sleep succeeds; recheck last activity time while holding lock; acquire lock for wake display operations too |
+| Medium | Xiaozhi long text truncated before appending, so a single oversized message could still grow; byte truncation broke Chinese characters | Cap retained content at 1200 bytes, truncate tail on UTF-8 character boundaries, and enforce on both direct set and append paths |
+| Medium | Profile fields silently truncated, potentially splitting Chinese characters; struct string checks could read out of bounds | Reject saving oversized fields; use bounded length checks on fixed arrays |
+| Medium | Editing the city left the previous city's latitude/longitude behind | Clear coordinates when the city is edited, requiring re-location |
+| Medium | High-priority Wi-Fi task could exit before creator published its handle; task creation failure left UI stuck on connecting page | Start task via notification after publishing handle; restore retryable page on creation failure; make state variables atomic |
+| Medium | Provisioning success delay timer could switch away to the drawer after the user had already left the page | Recheck whether the page is still active before switching; this does not completely solve all provisioning re-entry races |
+| Low | Tetris next-piece preview was always yellow | Expose next-piece color index so preview renders the matching color |
+| Engineering | Existing CI exited because scripts lacked execute permission, never compiling | Restored execute bits on build, validation, and actionlint install scripts |
+| Engineering | Static validation referenced nonexistent tests and stale file paths | Added regression tests, fixed paths, and added a standalone host test entry point |
+| Engineering | C/C++ linkage conflict when radio and shared font headers redeclared the same fonts | Reused shared font declarations in radio, eliminating the conflict in the full build |
+| Engineering | Offline image merge failed after receiving `--flash_size detect` | Used an explicit 8MB Flash config; chip and partition layout unchanged |
+| Engineering | Firmware verifier still referenced the old project binary name and old partition addresses | Aligned with actual `passport-os.bin` and `partitions.csv`, added layout consistency regression tests, preserved cardid and trailing recovery protection |
 
-token 仍由设备首页发送给访问者，本轮修复的是接口一致性，**没有把它升级成账号认证或私密配对方案**。
+The token is still sent to visitors by the device's home page; this round fixed API consistency and **did not upgrade it into account authentication or a private pairing scheme**.
 
-## 验证结果与边界
+## Verification Results and Boundaries
 
-| 项目 | 结果 |
+| Item | Result |
 | --- | --- |
-| `bash tools/test-host.sh` | 通过：像素动画数学边界、唤醒事件序列、中文/emoji/超长文本边界、200 个种子的方块碰撞和预览、资料网页实际保存事件、合并固件保护区校验的合成用例 |
-| 三份网页内嵌 JavaScript 语法 | 通过 `node --check` |
-| Shell 脚本语法 | 通过 `bash -n` |
-| 补丁空白检查 | 通过 `git diff --check` |
-| 基线文件一致性 | 本地基线文件内容哈希与远程树匹配；补丁以原提交为基准 |
-| 原有仓库检查 | 未通过：原仓库缺失 AGENTS/CLAUDE 文档、CHANGELOG、dependencies.lock、多处文档链接及语言对照文件；未删除检查或伪造项目规则 |
-| 完整 ESP-IDF 5.5.3 编译 | 通过：[构建 34978238572](https://github.com/manchunx7-bit/passport-os/actions/runs/34978238572)，代码提交 `fd73397fc8693b814390ae6095aa87e42cdf22f1`；应用 3,083,696 字节 / 4,194,304 字节，分区剩余约 26% |
-| 实际合并镜像与分区校验 | 通过：bootloader、分区表、应用逐段比对；cardid/recovery 保护校验通过；完整镜像 3,149,232 字节 |
-| CI 固件产物 | 已上传 `firmware-34978238572`，含 `FoloToy-AI-Passport-full.bin`；可从上述构建页面下载，保留至 2026-09-22 |
-| LVGL 真实渲染截图 / 实物显示 | 未验证；本轮没有把示意图充当真实固件截图 |
-| 真机音频、网络、功耗、稳定性 | 未验证 |
+| `bash tools/test-host.sh` | Passed: pixel animation math boundaries, wake event sequences, Chinese/emoji/oversized text boundaries, 200-seed Tetris collision and preview tests, real profile webpage save event, synthetic merged-firmware protected region checks |
+| Embedded JavaScript syntax in three webpages | Passed `node --check` |
+| Shell script syntax | Passed `bash -n` |
+| Patch whitespace check | Passed `git diff --check` |
+| Baseline file consistency | Local baseline content hashes match the remote tree; patch is based on the original commit |
+| Existing repo check | Failed: original repo lacked `AGENTS`/`CLAUDE` docs, `CHANGELOG`, `dependencies.lock`, several doc links, and language-paired files; checks were not deleted and project rules were not fabricated |
+| Full ESP-IDF 5.5.3 build | Passed: [Run 34978238572](https://github.com/manchunx7-bit/passport-os/actions/runs/34978238572), commit `fd73397fc8693b814390ae6095aa87e42cdf22f1`; app 3,083,696 / 4,194,304 bytes, ~26% partition free |
+| Actual merged image and partition verification | Passed: bootloader, partition table, and app compared segment by segment; cardid/recovery protection verified; full image 3,149,232 bytes |
+| CI firmware artifact | Uploaded `firmware-34978238572`, containing `FoloToy-AI-Passport-full.bin`; downloadable from the run page above, retained until 2026-09-22 |
+| Actual LVGL rendered screenshots / physical display | Not verified; no mockups were presented as real firmware screenshots |
+| On-device audio, networking, power consumption, stability | Not verified |
 
-原始 Build firmware 日志中的直接失败原因是 `./tools/validate.sh: Permission denied`，作业编号 `104394330260`。因此不能把原有构建结果解读为“原固件已经成功编译”。
+The direct failure in the original "Build firmware" log was `./tools/validate.sh: Permission denied`, job ID `104394330260`. Therefore, the previous build result cannot be interpreted as "the original firmware already compiled successfully."
 
-## 仍需处理的问题
+## Remaining Issues
 
-1. **头像存储恢复策略**：`home_profile.c` 在 SPIFFS 挂载失败后自动尝试格式化，无法区分空白新分区与已有数据损坏；正式替换头像前先删除旧文件，改名失败时可能丢失旧头像。建议增加明确的存储恢复入口及保留旧头像的更新策略，并进行断电故障测试。
-2. **配网完整生命周期**：本轮修复句柄发布顺序，尚未为扫描、连接、退出、重新进入建立完整的会话代号。旧 worker 超时后重新进入的路径仍需专项重构和压力测试。
-3. **天气数据与服务异常**：天气缓存是共享结构体，数值解析缺少充分范围验证，需继续检查跨任务读写、错误天气数据、超长坐标和请求截断路径。
-4. **低内存与失败反馈**：部分 LVGL 分配与设置存储失败仍没有完整用户反馈。不能只用纯逻辑测试证明所有页面可在低内存条件下创建。
-5. **工程资料完整性**：先从项目的实际来源恢复缺失文档、准确依赖锁文件及其授权说明。不要为了让检查变绿而凭空编造规则文件或许可证。
+1. **Avatar storage recovery strategy**: `home_profile.c` automatically tries to format SPIFFS after a mount failure, unable to distinguish a blank new partition from corrupted existing data; before replacing an avatar it deletes the old file first, so a rename failure can lose the old avatar. Add an explicit storage recovery entry point and a replacement strategy that preserves the old avatar, with power-loss fault testing.
+2. **Full provisioning lifecycle**: This round fixed handle publication order, but has not yet added full session generations for scan, connect, exit, and re-entry. Re-entry after an old worker times out still needs dedicated refactoring and stress testing.
+3. **Weather data and service errors**: The weather cache is a shared struct and numeric parsing lacks thorough range validation; continue checking cross-task reads/writes, malformed weather data, overly long coordinates, and truncated request paths.
+4. **Low memory and failure feedback**: Some LVGL allocation and settings-storage failures still lack complete user feedback. Pure logic tests alone cannot prove every page can be created under low-memory conditions.
+5. **Engineering artifact completeness**: First restore missing docs, accurate dependency lockfiles, and license notices from the project's actual sources. Do not invent rule files or licenses just to make checks turn green.
 
-## 真机验收顺序
+## Real-Hardware Acceptance Order
 
-| 顺序 | 操作 | 验收重点 |
+| Order | Action | Acceptance focus |
 | --- | --- | --- |
-| 1 | CI 完整构建与合并镜像校验 | ESP32-C3、8MB Flash；应用不超分区，cardid/recovery 不被镜像覆盖 |
-| 2 | 开机、首页、抽屉、设置逐页查看 | 240×320 边界内无文字遮挡、缺字、亮色闪屏；阅读层级一致 |
-| 3 | 三个按键分别唤醒，再试短按和长按 | 唤醒本身不启动应用、不修改设置、不开始录音；下一次按键正常 |
-| 4 | 全部应用循环进入/退出至少 30 次 | 无黑屏、死锁、持续内存下降；特别记录配网和音频应用交替切换 |
-| 5 | 资料保存、长中文、上传中断与重启 | 数据不乱码，过长字段明确拒绝，持久化成功，异常上传可恢复 |
-| 6 | 配网成功/错误密码/无热点/连接中返回 | 有明确状态，不停留在假连接页面；中文 SSID 可读 |
-| 7 | 小智长回复、连续对话、断网重连 | 长文本保持字符完整，最新内容可见，无异常内存增长 |
-| 8 | 收音机播放至少 10 分钟、切台、睡眠定时 | 无明显音频回归；屏幕休眠不错误影响预期音频行为 |
-| 9 | 两个游戏连续运行和退出重进 | 操作延迟可接受，结果页完整，方块预览颜色正确 |
+| 1 | CI full build and merged image verification | ESP32-C3, 8MB Flash; app fits in partition, cardid/recovery not overwritten |
+| 2 | Inspect boot, home, drawer, and settings page by page | Within 240×320 bounds, no clipped text, missing glyphs, or bright flashes; consistent reading hierarchy |
+| 3 | Wake with each of the three buttons, then test short and long press | Wake itself does not launch apps, change settings, or start recording; subsequent press works normally |
+| 4 | Enter and exit all apps in a loop at least 30 times | No black screens, deadlocks, or continuous memory drop; specifically record alternating provisioning and audio apps |
+| 5 | Profile save, long Chinese text, interrupted upload, and reboot | No garbled data, oversized fields clearly rejected, persistence succeeds, interrupted uploads recover |
+| 6 | Provisioning success / wrong password / no AP / back while connecting | Clear status, never stuck on a fake connecting screen; Chinese SSIDs readable |
+| 7 | Xiaozhi long replies, continuous conversation, reconnect after disconnect | Long text preserves character integrity, latest content visible, no abnormal memory growth |
+| 8 | Radio playback for at least 10 minutes, station switch, sleep timer | No noticeable audio regression; screen sleep does not adversely affect expected audio behavior |
+| 9 | Run both games continuously, exit and re-enter | Acceptable input latency, complete result screen, correct next-piece preview color |
 
-上述第 1 项已经通过 CI 完成；其余项目需要实物验证。构建产物对应提交 `fd73397fc8693b814390ae6095aa87e42cdf22f1`，后续文档提交不改变固件源码。草稿 PR 保持开放，完成真机验收后再决定是否合并主分支。
+Item 1 above has already passed in CI; the remaining items require physical hardware verification. The build artifact corresponds to commit `fd73397fc8693b814390ae6095aa87e42cdf22f1`, and subsequent doc commits do not change firmware source. The draft PR remains open; merge to `main` only after hardware acceptance is complete.

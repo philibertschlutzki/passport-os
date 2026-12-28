@@ -1,183 +1,155 @@
-# 应用评估：AI 语音 与 AI 设备（2026-09-12）
+# App Evaluation: AI Voice & AI Device (2026-09-12)
 
-评估对象（Launcher 中文名 → 代码位置）：
+Evaluated modules (Launcher display name → code path):
 
-| 板块名 | App ID | 代码 | 规模 |
+| Card Name | App ID | Code | Size |
 | --- | --- | --- | --- |
-| AI语音 | `APP_ID_VOICE`「随身 AI 语音」 | `main/apps/voice/` | 28 文件 ≈ 4.4k 行 |
-| AI设备 | `APP_ID_CODEX`「Codex 陪伴精灵」 | `main/apps/codex/` | 38 文件 ≈ 38.5k 行（其中 `buddy_font_16.c` 占 31k 行，被首页复用） |
+| AI Voice | `APP_ID_VOICE` "Portable AI Voice" | `main/apps/voice/` | 28 files ≈ 4.4k lines |
+| AI Device | `APP_ID_CODEX` "Codex Companion" | `main/apps/codex/` | 38 files ≈ 38.5k lines (`buddy_font_16.c` accounts for 31k lines, reused by Home) |
 
 ---
 
-## 一、AI 语音（apps/voice）
+## 1. AI Voice (`apps/voice`)
 
-### 1.1 它现在到底是什么
+### 1.1 What It Actually Is Today
 
-**纯「哑终端 + 外挂电脑」方案**，设备端没有任何 ASR。
+A **pure "dumb terminal + external PC" design** with zero ASR on the device:
 
 ```
-按住 UP → 播 440Hz 滴声 → 滴声结束才真正开始采集
-   → bsp_audio_read 每 100ms 取 3200B(16kHz/16bit/mono)
-   → IMA ADPCM 4:1 压成 804B → BLE notify(2M PHY, DLE 251, 分 5 片)
-   → 电脑端 companion 做 ASR/LLM/注入
-   → 结果下行：transcript / agent.status / agent.approval_request
+Hold UP → play 440Hz beep → capture starts only after beep finishes
+   → bsp_audio_read fetches 3200B (16kHz/16bit/mono) every 100ms
+   → IMA ADPCM 4:1 compresses to 804B → BLE notify (2M PHY, DLE 251, 5 fragments)
+   → PC companion runs ASR/LLM/injection
+   → Downlink results: transcript / agent.status / agent.approval_request
 ```
 
-关键证据：
-- `audio_streamer.c:405` 编码 ADPCM → `ble_audio_notify_audio`，804B/100ms = 8KB/s
-- `app_voice.cc:80-89` 上行 `{"event":"voice.start","audio":"ima_adpcm"}` / `voice.end` / `status{drop}`
-- `app_protocol.c:133-136` 下行只回 ≤128B 文本；**文本注入已退役到 PC**（`app_types.h:96`）
+Key evidence:
+- `audio_streamer.c:405` encodes ADPCM → `ble_audio_notify_audio`, 804B/100ms = 8KB/s
+- `app_voice.cc:80-89` uplinks `{"event":"voice.start","audio":"ima_adpcm"}` / `voice.end` / `status{drop}`
+- `app_protocol.c:133-136` downlinks ≤128B text only; **text injection has been retired to PC** (`app_types.h:96`)
 
-### 1.2 必须知道的三个硬伤
+### 1.2 Three Hard Weaknesses You Must Know
 
-**① 离线 100% 不可用，而且 companion 不在仓库里**
-`app_state.c:176` 未连接时直接 toast `OFFLINE - PTT blocked`。companion 是
-`companion/relay.py` + `companion/adpcm.py`（见 `audio_streamer.c:16`、`adpcm.c:5` 注释），
-**本仓库没有**。连系统时钟都要电脑下发 `time.set`。
+**① 100% unusable offline, and the companion is not in this repo**
+`app_state.c:176` immediately toasts `OFFLINE - PTT blocked` when disconnected. The companion is `companion/relay.py` + `companion/adpcm.py` (see comments in `audio_streamer.c:16` and `adpcm.c:5`), which **are not in this repo**. Even the system clock relies on the PC sending `time.set`.
 
-**② `APP_EV_TICK` 有处理无生产者 → 所有超时失效（功能性 bug）**
-`app_state.c:725` 是全仓唯一出现处。后果：
-- 20s 息屏不触发
-- **30s 转写超时不触发**
-- **60s PTT 兜底不触发** —— 按住不放会永远录下去
+**② `APP_EV_TICK` has a handler but no producer → all timeouts are dead (functional bug)**
+`app_state.c:725` is the only occurrence in the entire repo. Consequences:
+- 20s screen-off never fires
+- **30s transcription timeout never fires**
+- **60s PTT safety cap never fires** — holding the button records forever
 
-这条无论选哪个方案都要先修。
+This must be fixed regardless of transport choice.
 
-**③ 与 xiaozhi 两套音频栈重复造轮子**
-两者都 `bsp_audio_read` 16kHz/16bit 单声道、都按键触发无唤醒词；但 voice 走
-ADPCM+BLE+电脑 ASR，xiaozhi 走 Opus 60ms + WebSocket + 云端 STT。
-codec 生命周期、ring、状态机、按键语义**各写一套，无共享音频服务层**。
+**③ Duplicated audio stack with Xiaozhi**
+Both call `bsp_audio_read` at 16kHz/16bit mono and are push-to-talk with no wake word; yet Voice uses ADPCM+BLE+PC ASR while Xiaozhi uses Opus 60ms+WebSocket+cloud STT. Codec lifecycle, rings, state machines, and button semantics are **implemented twice with no shared audio service layer**.
 
-**④ 为了用 BLE，进 voice 会停掉 Wi-Fi（直接损害其他应用）**
+**④ Using BLE stops Wi-Fi upon entering Voice (hurts other apps)**
 
-`app_voice.cc:222` 原文：
+`app_voice.cc:222` verbatim:
 ```c
 // Voice transport is BLE/USB; release Wi-Fi runtime buffers while active.
 suspend_wifi_driver();
 ```
-与 codex（`app_codex.cc:135`）是同一个模式。后果：进语音 → Wi-Fi 停 → 天气/时间同步/
-上传全断；退出 → Wi-Fi 重连（耗时、耗电、可能失败）。**首页的天气与时钟都依赖 Wi-Fi**，
-所以每次用完语音回首页，天气都要等重新连上才能更新。
+Same pattern as Codex (`app_codex.cc:135`). Consequence: enter Voice → Wi-Fi stops → weather/time sync/uploads all break; exit → Wi-Fi reconnects (slow, power-hungry, can fail). **Home's weather and clock depend on Wi-Fi**, so returning to Home after Voice forces weather to wait for reconnection.
 
-这是「BLE 选型」的连带伤害，不是 voice 单独的问题。
+This is collateral damage from choosing BLE, not a flaw intrinsic to Voice.
 
-**⑤ BLE 让整机踩在内存悬崖上（稳定运行的最大威胁）**
+**⑤ BLE puts the entire device on a memory cliff (biggest stability threat)**
 
-`ble_audio.c:186-189` 原文注释：
-> `nimble_port_init(controller)` 吃掉 **~44.7KB** heap 后，剩余 largest 仅 **~7KB**，
-> 动态栈分配与 host 任务(4096B) 争抢，实测导致 host 任务创建失败 → 不广播、连不上。
-> **5120 使 heap 少了 1KB → `ble_hs_start` 分配失败重启循环**
+Original comment in `ble_audio.c:186-189`:
+> After `nimble_port_init(controller)` eats **~44.7KB** heap, largest remaining block is only **~7KB**. Dynamic stack allocations compete with the host task (4096B), causing host task creation failures → no advertising, cannot connect.
+> **Raising to 5120 shrinks heap by 1KB → `ble_hs_start` allocation failure boot loop.**
 
-`audio_streamer.c:83-84` 亦记：编码器 + NimBLE controller 后 **heap 只剩 ~3KB**，
-所以 worker 栈必须静态化到 `.bss`（动态分配会失败）。同处还留着一句历史结论：
-> 「Opus 时代一路加到 16384 仍崩，根因是**堆耗尽**而非栈」
+`audio_streamer.c:83-84` also notes: after encoder + NimBLE controller, **only ~3KB heap remains**, so worker stacks had to be moved to static `.bss`. The same comment preserves a historical conclusion:
+> "In the Opus era, raising stack to 16384 still crashed — the root cause was **heap exhaustion**, not stack."
 
-系统对 1KB 量级的内存变动都敏感 → 这是「稳定运行」的头号风险源。
+Being sensitive to 1KB-level memory shifts makes this the #1 risk to stability.
 
-附带：`audio_streamer_peak()` 算了峰值却无人调用 → **录音界面没有波形**；
-USB 通道是半成品（`mode.c:13-19` `mode_channel_up(USB)` 恒 false，全仓无 `usb_link`）。
-另有「射频腐蚀导致幽灵按键」，`app_state.c:10-72` 为此堆了 5 组 mV 门禁——
-根因同样是 BLE 射频，去掉 BLE 这个坑一并消失。
+Side notes: `audio_streamer_peak()` computes peak level yet nothing calls it → **no waveform on the recording screen**; USB transport is half-finished (`mode.c:13-19` `mode_channel_up(USB)` always returns false; no `usb_link` anywhere). Also, RF interference caused ghost button presses, forcing `app_state.c:10-72` to stack 5 groups of mV gates — removing BLE eliminates that too.
 
-### 1.3 定位更正：它是「无线麦克风」，不是语音助手
+### 1.3 Positioning Correction: It's a "Wireless Mic," Not a Voice Assistant
 
-> 2026-09-12 用户澄清：诉求是**设备当麦克风 → 电脑端 ASR → 文本粘贴**。
-> 追求**极致轻量化**，但要求**各个应用能正常稳定运行**。
+> 2026-09-12 user clarification: the goal is **device as microphone → PC-side ASR → paste text**.
+> Prioritize **extreme lightweight design**, while keeping **every app running reliably**.
 
-这个定位推翻了下面「转投小智 MCP」的初稿结论。定位变了，答案就变了。
+This overrides the earlier draft idea of switching to Xiaozhi MCP. Once positioning changed, the answer changed.
 
-### 1.4 先排除两条「看起来更优雅」的路
+### 1.4 Ruling Out Two "Seemingly Cleaner" Paths First
 
-**① 设备直接被电脑认成 USB 麦克风（零 companion）→ C3 硬件不支持**
+**① Device appears directly as a USB microphone (zero companion) → impossible on C3 hardware**
 
-乐鑫官方 FAQ 与 esp-iot-solution 外设支持矩阵：
+Espressif official FAQ & `esp-iot-solution` peripheral matrix:
+- ESP32-C3 only has **USB-Serial-JTAG**: **"cannot customize descriptors"**, **"does not support modifying USB functions or descriptors"**.
+- USB-OTG (for USB Audio / HID / MSC) exists only on S2 / S3 / P4; C3 is marked X.
 
-- ESP32-C3 只有 **USB-Serial-JTAG** 外设：「**无法自定义描述符**」、
-  「不支持二次开发修改 USB 功能或描述符」
-- USB-OTG（能做 USB Audio / HID / MSC）只有 S2 / S3 / P4 有；C3 那一栏是 X
+→ **C3 cannot be a UAC microphone; a companion app is mandatory. Hardware fact.** (Moving to ESP32-S3 long-term would let the companion disappear.)
 
-→ **C3 做不了 UAC 麦克风，companion 必须存在。这是硬件定死的。**
-（长期若换 ESP32-S3，这条路能让 companion 彻底消失。）
+**② On-device local ASR → impossible**
 
-**② 设备端本地 ASR → 不可能**
+On a C3 without PSRAM, ESP-SR only supports WakeNet9s wake words — **not MultiNet command words**, let alone continuous dictation.
 
-ESP-SR 在无 PSRAM 的 C3 上只支持 WakeNet9s 唤醒词，**不支持 MultiNet 命令词**，
-自由说的连续识别更无从谈起。
+**Conclusion**: "Device captures audio → send to PC → PC ASR + paste" **is already the optimal architecture for this hardware**. The issue isn't *what* it does, but *which transport* it uses.
 
-**结论**：「设备采音 → 传给电脑 → 电脑 ASR + 粘贴」**本身就是这块硬件上的最优解**。
-问题不在「做什么」，而在「**用什么通道传**」。
+### 1.5 The Real Optimization: Switch Transport from BLE to Wi-Fi
 
-### 1.5 真正的优化点：把通道从 BLE 换成 Wi-Fi
-
-| 维度 | BLE（现状） | **Wi-Fi UDP（建议）** |
+| Dimension | BLE (before) | **Wi-Fi UDP (recommended)** |
 | --- | --- | --- |
-| 协议栈内存 | NimBLE controller **~44.7KB**，剩余最大连续块仅 ~7KB | **0** —— lwIP 已在跑（天气/时间/上传都在用） |
-| 对其他应用 | **必须 `suspend_wifi_driver()`**（`app_voice.cc:222`），天气/时间/上传全停 | 无需停，各应用共存 |
-| 稳定性 | 栈 4096→5120（多 1KB）即 `ble_hs_start` 失败**重启循环** | 无此风险 |
-| 带宽 | 8KB/s（2M PHY + DLE 251，mbuf 池背压是真瓶颈） | 局域网 Mbps 级，极富余 |
-| 端到端延迟 | 100ms/包节奏 | 更低，但**瓶颈在 ASR 而非传输**，感知改善有限 |
-| 射频干扰 | 有（幽灵按键，`app_state.c` 为此堆了 5 组 mV 门禁） | 无 |
-| 代码量 | `ble_audio.c` 747 行 + 一整套 BLE 封装 | 一个 UDP socket，几十行 |
-| 前提 | 配对即可，不要求同网 | **设备与电脑需在同一局域网** |
+| Stack memory | NimBLE controller **~44.7KB**, ~7KB largest contiguous block left | **0** — lwIP is already running (weather/time/upload) |
+| Impact on other apps | **Must call `suspend_wifi_driver()`** (`app_voice.cc:222`), breaks weather/time/upload | No need to stop; apps coexist |
+| Stability | Stack 4096→5120 (+1KB) causes `ble_hs_start` **boot loop** | No such risk |
+| Bandwidth | 8KB/s (2M PHY + DLE 251; mbuf backpressure is the real bottleneck) | LAN Mbps-class, massive headroom |
+| End-to-end latency | 100ms/packet pacing | Lower, though **ASR dominates latency** |
+| RF interference | Yes (ghost presses; 5 mV-gate groups in `app_state.c`) | None |
+| Code size | `ble_audio.c` 747 lines + full BLE wrapper | One UDP socket, a few dozen lines |
+| Prerequisite | Pairing only, no shared LAN required | **Device and PC must share the same LAN** |
 
-**关键洞察：这条通道其实早就建好了。** 首页的头像上传就跑在 Wi-Fi 上
-（httpd，真机已验证 `http://192.168.5.4`）。设备 ↔ 电脑的 IP 通路已经存在，
-语音只是再加一个 UDP 端口——几乎零新增基础设施。
+**Key insight: this pipe already exists.** Home avatar upload already runs over Wi-Fi (httpd, verified on hardware at `http://192.168.5.4`). The device↔PC IP path is already proven; Voice only adds a UDP port.
 
-**代价与应对**：
-- 需同局域网：你的场景（人在电脑前说话）天然成立
-- 需知道对端 IP：用 UDP 广播 + companion 应答做自动发现；或沿用上传页那种
-  「设备开服务、电脑来连」的既有模式
-- companion 改接收端：BLE notify → UDP socket，工作量不大
+**Tradeoffs & mitigations**:
+- Requires same LAN: naturally true when sitting at your PC.
+- Peer IP discovery: UDP broadcast + companion reply for auto-discovery, or reuse the upload page's "device listens, PC connects" pattern.
+- Companion receiver update: BLE notify → UDP socket (small change).
 
-### 1.6 建议：保留什么、改什么
+### 1.6 Recommendation: What to Keep vs. Change
 
-**保留（这些设计是对的，别动）**
+**Keep (these designs are right — don't touch)**
+- **ADPCM**: `adpcm.h:25-28` 4B header + 800B block, **independently decodable per block** → packet loss affects only one block, naturally suited to UDP. Much lighter than Opus (`audio_streamer.c:90` notes Opus crashed even at 16384 stack due to heap exhaustion).
+- Push-to-talk interaction.
+- Companion handling ASR + paste (dictated by hardware).
 
-- **ADPCM**：`adpcm.h:25-28` 块头 4B + 800B，**单块独立可解** → 丢包只影响一块，
-  天然抗 UDP 丢包。比 Opus 更契合「极致轻量化」——历史也验证过：
-  `audio_streamer.c:90` 留着原话「Opus 时代一路加到 16384 仍崩，根因是堆耗尽而非栈」
-- 按键即按即说的交互
-- companion 负责 ASR + 粘贴（硬件决定必须如此）
+**Change (ranked by ROI)**
+1. **Transport BLE → Wi-Fi UDP** — removes 44.7KB resident memory + forced Wi-Fi teardown + boot-loop risk + ghost presses, **hitting both lightweight and stability goals at once**.
+2. Remove `suspend_wifi_driver()` calls.
+3. Delete `ble_audio.c` (747) + half-finished USB `mode.c` + dead code → estimated 4.4k → ~1.5k lines.
+4. **Add `APP_EV_TICK`** (P0, independent of transport, must be fixed anyway).
+5. Wire up `audio_streamer_peak()` for a recording waveform.
 
-**改（按性价比排序）**
+**Regarding the "physical approval handbrake"**: unrelated to wireless mic (`app_state.c:585-612`, OK=approve / UP=reject / no timeout / screen stays on). Cut it to trim further if unused, or keep it — pure state machine, zero extra RAM.
 
-1. **通道 BLE → Wi-Fi UDP** —— 一次换掉 44.7KB 常驻 + 被迫停 Wi-Fi +
-   重启循环风险 + 幽灵按键，**同时命中「轻量化」与「稳定运行」两个目标**
-2. 顺带删掉 `suspend_wifi_driver()` 调用
-3. 删 `ble_audio.c`(747) + USB 半成品 `mode.c` + 各类死代码
-   → 估算 4.4k 行可降到 ~1.5k 行
-4. **补 `APP_EV_TICK`**（P0，与换通道互相独立，无论如何都要修）
-5. 接上 `audio_streamer_peak()`，录音界面出波形
-
-**关于「物理审批手刹」**：它和「无线麦克风」是两件事
-（`app_state.c:585-612`，OK=批准 / UP=拒绝 / 无超时 / 常亮不熄屏）。
-你不用就一起砍掉进一步减重；要用就保留——纯状态机，不占额外内存。
-
-> 注：若 `suspend_wifi_driver()` / `resume_wifi_driver()` 不成对
-> （异常路径提前 return），Wi-Fi 会永久停摆。换 Wi-Fi 通道后这个隐患自动消失。
+> Note: if `suspend_wifi_driver()` / `resume_wifi_driver()` ever become unpaired (early return on error), Wi-Fi stays dead permanently. Moving to Wi-Fi eliminates this risk automatically.
 
 ---
 
-## 二、AI 设备（apps/codex）
+## 2. AI Device (`apps/codex`)
 
-### 2.1 决定性发现：数据链是断的
+### 2.1 Decisive Finding: The Data Pipeline Is Broken
 
-这不是「功能弱」，是**收上来的数据根本没进状态机**。
+This isn't a "weak feature" — **incoming data never even enters the state machine**:
 
 ```
-buddy_ble.c:369   发出 BUDDY_BLE_EVENT_RX_LINE
+buddy_ble.c:369   emits BUDDY_BLE_EVENT_RX_LINE
         ↓
-app_codex.cc:112  on_codex_ble_event() 只处理 CONNECTED / DISCONNECTED
-        ↓  ✗ 没有 else 分支处理 RX_LINE
-buddy_orchestrator_process_rx()   ← 全 main/ 下零调用方
-                                    （只有 buddy_orchestrator.c:42 定义
-                                      和 .h:29 声明，Grep 已确认）
+app_codex.cc:112  on_codex_ble_event() only handles CONNECTED / DISCONNECTED
+        ↓  ✗ no else branch for RX_LINE
+buddy_orchestrator_process_rx()   ← zero callers across all of main/
+                                    (only defined at buddy_orchestrator.c:42
+                                     and declared at .h:29; confirmed via Grep)
         ↓  ✗
-buddy_protocol_parse() 永不执行 → s_codex_state 在 init 后再无写入
+buddy_protocol_parse() never executes → s_codex_state is never written after init
 ```
 
-**已验证**（`app_codex.cc:112-119`，原文）：
+**Verified** (`app_codex.cc:112-119`, verbatim):
 ```c
 static void on_codex_ble_event(const buddy_ble_event_t *event, void *context) {
     (void)context;
@@ -189,292 +161,232 @@ static void on_codex_ble_event(const buddy_ble_event_t *event, void *context) {
 }
 ```
 
-**连带后果**：
-- `tokens` / `tokens_today` **恒为 0**，与 BLE 是否连接无关
-- 任务监听 / 审批弹窗 / 庆祝动效 **永不触发**
-- `buddy_app_logic.c`（544 行）纯死代码；`buddy_screenshot.c` 未进 CMakeLists
-- `app_codex.cc:190-210` —— **OK / UP / DOWN 三个键全部只播音效**，
-  UI 上写的「上键切页 / 下键拒绝 / 确定允许」（`buddy_ui.c:379`）未实现
-- Home 提示语恒显示「请在电脑连接 Codex Buddy」（`buddy_ui.c:322-323`）
+**Consequences**:
+- `tokens` / `tokens_today` are **always 0**, regardless of BLE connection
+- Task monitoring / approval popups / celebration animations **never trigger**
+- `buddy_app_logic.c` (544 lines) is dead code; `buddy_screenshot.c` isn't in CMakeLists
+- `app_codex.cc:190-210` — **all three buttons (OK / UP / DOWN) only play sound effects**; the UI hints "UP switch page / DOWN reject / OK allow" (`buddy_ui.c:379`) are unimplemented
+- Home hint permanently reads "Please connect Codex Buddy on PC" (`buddy_ui.c:322-323`)
 
-**对首页的直接影响（比想象中糟）**：
-`s_usage_ready` 在 `codex_app_start()` 后置位（`app_codex.cc:164`），之后**不再复位**。
-所以用户只要进过一次 codex app，首页那两张统计卡就从 `--` 变成**永久显示 `0`**——
-看着像「有数据但是 0」，比 `--` 更具误导性。
+**Direct impact on Home (worse than it looks)**:
+`s_usage_ready` is set in `codex_app_start()` (`app_codex.cc:164`) and **never cleared**. So visiting the Codex app even once turns Home's two stat cards from `--` into a **permanent `0`** — looking like real zero data, which is more misleading than `--`.
 
-### 2.2 内嵌到首页的风险
+### 2.2 Risks of Embedding Codex Into Home
 
-| 风险 | 说明 | 级别 |
+| Risk | Details | Severity |
 | --- | --- | --- |
-| **Wi-Fi 与 BLE 架构冲突** | `app_codex.cc:135` `suspend_wifi_driver()`——codex 启动就停 Wi-Fi 给 38KB canvas 腾地方。内嵌首页 = **要么永久断 Wi-Fi**（天气/时间/上传全废），**要么 38KB + Wi-Fi buffer 共存大概率 OOM** | 🔴 架构级死结 |
-| **常驻 42KB+** | 38KB I4 canvas（`buddy_ui.c:18,505`）+ 6KB 任务栈 + 4KB NimBLE host 栈。从「按需占用」变「永久占用」 | 🔴 |
-| **CPU 常驻** | 5fps 全屏 38KB memset + 逐像素重绘（`buddy_ui.c:485,558`），与首页刷新抢锁、抢单核 | 🟠 |
-| **收益为零** | 搬过去的只是「永远 0 的积分 + 一只 BSOD 精灵」，得不到任何新能力 | 🔴 |
+| **Wi-Fi vs. BLE architectural conflict** | `app_codex.cc:135` `suspend_wifi_driver()` kills Wi-Fi to make room for the 38KB canvas. Embedding in Home = **either permanently disable Wi-Fi** (killing weather/time/upload) **or likely OOM** with 38KB + Wi-Fi buffers | 🔴 Architectural deadlock |
+| **42KB+ resident** | 38KB I4 canvas (`buddy_ui.c:18,505`) + 6KB task stack + 4KB NimBLE host stack, moving from on-demand to permanent | 🔴 |
+| **Resident CPU** | 5fps full-screen 38KB memset + per-pixel redraw (`buddy_ui.c:485,558`), fighting Home for the lock and single core | 🟠 |
+| **Zero benefit** | You'd only be moving "forever-zero counters + a BSOD sprite" with no new capability | 🔴 |
 
-**结论：不要内嵌。** 首页已经通过 `codex_app_get_usage()` 拿到了 codex 唯一真实可售的
-价值位（两张统计卡），再往下搬就是把「空的」搬上去，还要付出 Wi-Fi 常断的代价。
+**Conclusion: do not embed.** Home already pulls Codex's only meaningful surface (`codex_app_get_usage()` for two stat cards); moving more in adds nothing and breaks Wi-Fi.
 
-### 2.3 建议（分两步）
+### 2.3 Recommendation (Two Steps)
 
-**第一步（立刻，1~2 小时）：修数据链，让首页那两张卡有意义**
+**Step 1 (immediately, 1–2 hours): Fix the data pipeline so Home's two cards mean something**
+Add the `RX_LINE` branch in `on_codex_ble_event()` forwarding to `buddy_orchestrator_process_rx()`.
+Also fix `s_usage_ready` so `codex_app_get_usage()` returns false while BLE is disconnected, letting Home fall back to `--`.
 
-在 `on_codex_ble_event()` 补 `RX_LINE` 分支，转调 `buddy_orchestrator_process_rx()`。
-然后**顺手修 `s_usage_ready`**：目前它一旦置位永不复位，会导致首页显示误导性的 `0`。
-建议改成「BLE 未连接时让 `codex_app_get_usage()` 返回 false」，首页自然回落 `--`。
+**Step 2 (product decision, pick one)**
+- **A. Keep the card**: keep the pixel pet as a desk toy, just don't embed it in Home
+- **B. Remove the card**: keep `codex_app_get_usage()` as the data source and delete `buddy_ble` / `state` / `ui` / `orchestrator` / `app_logic` / `screenshot`. Launcher goes from 6 cards to 5
 
-这是**最小改动、最大收益**的一步。
+> ⚠️ **Verify before deleting**: `buddy_font_16.c` (31,044 lines) is **Home's Chinese font**. Every Chinese string on Home (name/bio/weather/hints) depends on it. **Never delete it when removing `codex/`.**
 
-**第二步（产品决策，二选一）**
-
-- **A. 保留板块**：如果你想留那只像素精灵当桌搭玩具，就留着，但别内嵌
-- **B. 删掉板块**：保留 `codex_app_get_usage()` 作为数据源，删掉
-  `buddy_ble` / `state` / `ui` / `orchestrator` / `app_logic` / `screenshot`。
-  Launcher 从 6 卡变 5 卡
-
-> ⚠️ **删之前必须确认**：`buddy_font_16.c`（31,044 行）是**首页的中文字库**，
-> 首页所有中文（姓名/签名/天气/提示）全靠它。删 codex 目录时**绝不能一起删**。
-
-**顺带修**：`codex_app_stop()` 不释放 `buddy_sound` 任务（4096B 栈，无 deinit，
-stop 后永久常驻）+ `buddy_settings.c:318` NVS handle 从不 `nvs_close`
-→ **反复进出 codex 会泄漏**。
+**Also fix**: `codex_app_stop()` does not free the `buddy_sound` task (4096B stack, no deinit, permanently resident after stop) + `buddy_settings.c:318` never calls `nvs_close` → **entering/exiting Codex leaks**.
 
 ---
 
-## 三、行动优先级
+## 3. Action Priority
 
-| 优先级 | 动作 | 预估 |
+| Priority | Action | Effort |
 | --- | --- | --- |
-| P0 | 补 `APP_EV_TICK`（voice 所有超时失效，按住不放会永远录） | 小 |
-| P0 | 补 `on_codex_ble_event` 的 `RX_LINE` 分发 + 修 `s_usage_ready` 语义 | 1~2h |
-| **P1** | **voice 通道 BLE → Wi-Fi UDP**（省 44.7KB、不再停 Wi-Fi、消除重启循环与幽灵按键） | 中 |
-| P1 | 修 codex 的 sound 任务 / NVS handle 泄漏 | 小 |
-| P2 | 录音界面接 `audio_streamer_peak()` 出波形 | 小 |
-| P2 | 删 BLE 栈 / USB 半成品 / 死代码（voice 4.4k → ~1.5k 行） | 中 |
-| P2 | codex 板块去留决策（删 or 留） | ✅ 已决策：**移除**，见第五节 |
-| — | 审批手刹去留（与「无线麦克风」无关，可砍） | 需决策 |
+| P0 | Add `APP_EV_TICK` (all Voice timeouts dead; holding button records forever) | Small |
+| P0 | Add `RX_LINE` dispatch in `on_codex_ble_event` + fix `s_usage_ready` semantics | 1–2h |
+| **P1** | **Voice transport BLE → Wi-Fi UDP** (saves 44.7KB, keeps Wi-Fi up, removes boot loops & ghost presses) | Medium |
+| P1 | Fix Codex sound task / NVS handle leak | Small |
+| P2 | Wire `audio_streamer_peak()` for recording waveform | Small |
+| P2 | Delete BLE stack / half-finished USB / dead code (Voice 4.4k → ~1.5k lines) | Medium |
+| P2 | Keep or remove Codex card | ✅ Decided: **removed**, see §5 |
+| — | Keep or remove approval handbrake (unrelated to wireless mic) | TBD |
 
 ---
 
-## 四、附：本次评估的方法与证据来源
+## 4. Appendix: Evaluation Method and Evidence
 
-- voice：通读 `main/apps/voice/` 全部 28 文件，重点 `app_state.c` /
-  `audio_streamer.c` / `ble_audio.c` / `app_protocol.c` / `app_voice.cc`
-- codex：通读 `main/apps/codex/`，关键结论均经 Grep 复核
-  （`buddy_orchestrator_process_rx` 全仓零调用方已二次确认）
-- 外部方案（2026-09-12 联网核实）：
-  - **ESP32-C3 只有 USB-Serial-JTAG，无法自定义描述符，做不了 USB UAC 麦克风**
-    （乐鑫官方 FAQ + esp-iot-solution 外设矩阵；USB-OTG 仅 S2/S3/P4 有）
-    → 「设备被电脑直认成麦克风、零 companion」这条路在 C3 上硬件不通
-  - **ESP-SR 在 C3(无 PSRAM) 只支持 WakeNet9s 唤醒词，不支持 MultiNet 命令词**
-    → 本地 ASR 路线不成立
+- Voice: read all 28 files in `main/apps/voice/`, focusing on `app_state.c` / `audio_streamer.c` / `ble_audio.c` / `app_protocol.c` / `app_voice.cc`
+- Codex: read `main/apps/codex/`, double-checked key findings via Grep (`buddy_orchestrator_process_rx` confirmed zero callers)
+- External facts (verified online 2026-09-12):
+  - **ESP32-C3 only has USB-Serial-JTAG, cannot customize descriptors, cannot be a USB UAC mic** (Espressif FAQ + `esp-iot-solution` peripheral matrix; USB-OTG only on S2/S3/P4)
+  - **ESP-SR on C3 (no PSRAM) only supports WakeNet9s, not MultiNet** → local ASR infeasible
 
 ---
 
-## 五、AI设备 黑屏定位与移除（2026-09-12 执行）
+## 5. AI Device Black Screen Root Cause & Removal (2026-09-12)
 
-用户报「打开 AI设备 后是黑屏页面」。定位后确认该模块在本项目里**从未在真机上跑通过**，
-且其价值需要一台 PC 端 Codex 桥，当前不需要 → 按用户授权**整体移除**。
+The user reported "opening AI Device shows a black screen." Investigation confirmed this module **had never run successfully on real hardware** in this project, and its value required a PC Codex bridge that isn't currently needed → **removed in full** with user approval.
 
-### 5.1 排查过程与证据
+### 5.1 Investigation Steps & Evidence
 
-| 步骤 | 手段 | 结果 |
+| Step | Method | Result |
 | --- | --- | --- |
-| 1 | Grep 全部历史日志找 codex 痕迹 | **零命中** —— 该模块从建仓起没被真机走过一次 |
-| 2 | 加诊断日志（canvas 分配 / 堆 / LVGL 锁）→ 编译烧录 → 串口 `'4'` 进应用 | `canvas 38468 bytes OK`、`ui_init done; screen loaded`，**无 panic、无重启** |
-| 3 | 加画布像素直方图（每 2s 统计 16 个调色板索引的像素数） | `nonzero=4595`（ink=608 / dim=1583 / line=428 / orange=111），`active=1` |
-| 4 | 读 LVGL 9 源码对账 | **根因**：见下 |
+| 1 | Grep all historical logs for codex | **Zero hits** — never executed once on hardware since repo creation |
+| 2 | Add diagnostic logs (canvas alloc / heap / LVGL lock) → build & flash → send `'4'` | `canvas 38468 bytes OK`, `ui_init done; screen loaded`, **no panic, no reboot** |
+| 3 | Add canvas pixel histogram (count 16 palette indices every 2s) | `nonzero=4595` (ink=608 / dim=1583 / line=428 / orange=111), `active=1` |
+| 4 | Audit LVGL 9 source | **Root cause**: see below |
 
-结论：**画布内容是对的、codex 屏幕也确实是当前活动屏，但物理屏只有底色 `0x080A0C`（近黑）**
-—— 所以用户看到的就是一页黑屏。
+Conclusion: **the canvas contents were correct and the Codex screen was active, yet the physical display stayed solid `0x080A0C` (near black)**.
 
-### 5.2 根因
+### 5.2 Root Cause
 
-`main/apps/codex/buddy_ui.c` 用 `lv_canvas` + `LV_COLOR_FORMAT_I4`（4bpp 索引色）当整屏
-帧缓冲（为了省 RAM：I4 只要 38KB，RGB565 要 150KB，而进入 codex 时只剩 ~124KB 空闲）。
+`main/apps/codex/buddy_ui.c` used `lv_canvas` + `LV_COLOR_FORMAT_I4` (4bpp indexed color) as a full-screen framebuffer to save RAM (I4 = 38KB vs. RGB565 = 150KB, with only ~124KB free upon entry).
 
-但 **LVGL 9 的软件渲染器不支持把 I4 源图混到 RGB565 目标**：
+However, **LVGL 9's software renderer does not support blending I4 source images onto RGB565 destinations**:
+- In `src/draw/sw/blend/lv_draw_sw_blend_to_rgb565.c:444-451`, the indexed image branch **only implements `case LV_COLOR_FORMAT_I1`** (gated by `LV_DRAW_SW_SUPPORT_I1`); I2/I4/I8 all hit `default: LV_LOG_WARN("Not supported source color format")` and draw zero pixels.
+- Other destination formats (`rgb888`/`argb8888`/`l8`/`a8`/`al88`) similarly only handle I1.
+- `sdkconfig` enables `CONFIG_LV_DRAW_SW_SUPPORT_I1=y`, and LVGL's Kconfig has **no switches for I2/I4/I8** — it is a capability limit of this LVGL version, not a missed flag.
 
-- `src/draw/sw/blend/lv_draw_sw_blend_to_rgb565.c:444-451` 的 image blend 分支里，
-  索引格式**只有 `case LV_COLOR_FORMAT_I1`**（受 `LV_DRAW_SW_SUPPORT_I1` 控制），
-  I2/I4/I8 全部落到 `default: LV_LOG_WARN("Not supported source color format")` → 一个像素都不画。
-- 其它目标格式（`lv_draw_sw_blend_to_rgb888/argb8888/l8/a8/al88`）同样只有 I1 分支。
-- 本项目 `sdkconfig` 里 `CONFIG_LV_DRAW_SW_SUPPORT_I1=y`，而 LVGL 的 Kconfig
-  **根本没有 I2/I4/I8 的开关** —— 也就是说这不是配置漏开，是 LVGL 这个版本的能力边界。
+That also explained why zero warnings appeared in serial logs: `LV_LOG_LEVEL` wasn't set to `WARN`.
 
-顺带解释了为什么日志里一条警告都没有：`LV_LOG_LEVEL` 没开到 WARN。
+### 5.3 Why Remove Instead of "Fix"
 
-### 5.3 为什么不"修"而是移除
+There is no cheap fix for I4 rendering:
+- Switch to RGB565 full-screen canvas → needs 150KB, **not enough RAM** (~124KB free on entry).
+- Bypass LVGL and push line buffers via `esp_lcd_panel_draw_bitmap()` → turns Codex into a special-case app outside LVGL's panel/transition ownership (refactor, not a fix).
+- Even if rendering worked, **the app was still broken**: half the data/command pipeline wasn't wired (`buddy_orchestrator_process_rx` uncalled, buttons only play sound effects), and it needs a PC Codex bridge the user doesn't currently want.
 
-修 I4 渲染没有便宜的解法：
+Cost comparison: 38KB canvas + ~45KB NimBLE controller + `suspend_wifi_driver()` killing Wi-Fi on startup.
 
-- 换 RGB565 整屏 canvas → 需 150KB，**内存不够**（进 codex 时只剩 ~124KB）。
-- 绕开 LVGL、用行缓冲直接推 `esp_lcd_panel_draw_bitmap()` → 相当于把 codex 做成
-  LVGL 框架外的特例应用，要接管面板与过渡屏机制，是重构不是修复。
-- 即使修好显示，该应用**仍然不可用**：它的数据/命令链只接通了一半
-  （`buddy_orchestrator_process_rx` 至今零调用方，三键只播音效），
-  真正的功能依赖 PC 端 Codex 桥，而用户明确当前不需要。
+### 5.4 Execution
 
-代价对照：它占 38KB canvas + ~45KB NimBLE controller，并且**启动就 `suspend_wifi_driver()`**
-把 Wi-Fi 关掉（天气/时间/上传全断）。
+- **Saved the font**: moved `buddy_font_16.c` (4360-glyph Chinese font shared by Home + Radio) to `main/fonts/buddy_font_16.c`, declared in `main/fonts/app_fonts.h`.
+- **Backup**: entire `codex/` directory (38 files) backed up to `F:\WORK\AI硬件\_diag\removed-codex-backup-2026-09-12\codex\` (also in git history).
+- **Build**: removed 17 codex source files, `apps/codex` include path, and codex-only `-Wl,--wrap=ble_att_svr_register` linker flag (wrapper lived in `buddy_ble.c`) from `main/CMakeLists.txt`.
+- **Registry**: removed `g_codex_app` and its extern from `app_registry.cc`; **added unknown app-id guard** (rejects switch if target doesn't exist, preventing a black-screen hang on the transition screen).
+- **Enum**: removed `APP_ID_CODEX` from `app_base.h` and renumbered (`WIFI=4 / SETTINGS=5 / HOME=6`); updated serial keys in `main.cc` from `'1'-'7'` to `'1'-'6'`.
+- **Launcher**: removed the "AI Device" card name and icon cases.
+- **Home**: removed `codex_app_get_usage()` call; both stat cards (Today / Total) always show `--` (matches prior unconnected state); renamed `update_codex_labels` to `update_stat_labels`.
+- **Deleted**: entire `main/apps/codex/` directory.
 
-### 5.4 实际执行
+### 5.5 Hardware Verification (`_diag/after_remove.log`)
 
-- **保命**：`buddy_font_16.c`（4360 字中文字库，首页+收音机共用）**迁移**到
-  `main/fonts/buddy_font_16.c`，声明统一进 `main/fonts/app_fonts.h`。
-- **备份**：整个 codex 目录（38 文件）备份到
-  `F:\WORK\AI硬件\_diag\removed-codex-backup-2026-09-12\codex\`（同时 git 历史里也有）。
-- **构建**：`main/CMakeLists.txt` 去掉 17 个 codex 源文件、`apps/codex` INCLUDE、
-  以及 codex 专用的 `-Wl,--wrap=ble_att_svr_register` 链接选项（wrapper 定义在 `buddy_ble.c`）。
-- **注册**：`app_registry.cc` 去掉 `g_codex_app` 与其 extern；**新增未知 app id 守卫**
-  （目标 app 不存在时直接拒绝切换 —— 否则会卡死在过渡屏，就是黑屏）。
-- **枚举**：`app_base.h` 删 `APP_ID_CODEX` 并重排（WIFI=4 / SETTINGS=5 / HOME=6）；
-  `main.cc` 串口键位 `'1'-'7'` → `'1'-'6'`。
-- **Launcher**：去掉「AI设备」卡名与图标两个 case。
-- **首页**：`codex_app_get_usage()` 调用摘掉，两张统计卡（今日/累计）恒显 `--`
-  （视觉与移除前一致 —— 之前没连过桥也是 `--`）；`update_codex_labels` 更名 `update_stat_labels`。
-- **删除**：`main/apps/codex/` 整个目录。
-
-### 5.5 真机验证（`_diag/after_remove.log`）
-
-| 项 | 移除前 | 移除后 |
+| Item | Before | After |
 | --- | --- | --- |
-| Launcher 卡片 | 6 | **5** |
-| 开机落首页 | `Switching app: 0 -> 7` | `0 -> 6`（枚举重排） |
-| 开屏后空余堆 | 132 KB | **141 KB**（+.bss 回收 ≈ +9KB） |
-| 退出首页后空余堆 | 146 KB | **155 KB** |
-| 串口 `'4'` | → Codex（黑屏） | → 无线网络（正确） |
-| codex/BLE 日志 | 一屏 BLE_INIT/NimBLE | **零命中** |
-| panic / 重启 | 无 | 无 |
+| Launcher cards | 6 | **5** |
+| Boot to Home | `Switching app: 0 -> 7` | `0 -> 6` (enum renumbered) |
+| Free heap after boot screen | 132 KB | **141 KB** (+ ~9KB `.bss` reclaimed) |
+| Free heap after leaving Home | 146 KB | **155 KB** |
+| Serial `'4'` | → Codex (black screen) | → Wi-Fi (correct) |
+| codex/BLE logs | Full screen of BLE_INIT/NimBLE | **Zero hits** |
+| Panic / reboot | None | None |
 
-固件体积 3,161,360 → **3,108,096 字节（-52KB）**，app 分区剩余 26%。
+Firmware size dropped from 3,161,360 → **3,108,096 bytes (−52KB)**; 26% app partition free.
 
-### 5.6 顺带发现并修复：语音退出必崩（预存 bug，与 codex 无关）
+### 5.6 Bonus Bug Found & Fixed: Voice Exit Always Crashed (Pre-existing)
 
-移除 codex 后跑全应用回归时发现：**进入「AI语音」再退出，100% panic 重启**
-（`Load access fault`）。历史日志里 `Switching app: 2 -> 3`、`Stopping app: 随身 AI 语音`
-从未出现 —— 这条路径以前从没被测过。
+Running a full app sweep after removing Codex revealed that **entering and exiting AI Voice 100% panicked and rebooted** (`Load access fault`). Historical logs never showed `Switching app: 2 -> 3` or `Stopping app: Portable AI Voice` — that path had never been tested before.
 
-崩溃地址经 `riscv32-esp-elf-addr2line` 反查，调用链为：
-
+`riscv32-esp-elf-addr2line` call stack:
 ```
 app_registry_switch_to (app_registry.cc:141)
  → voice_app_stop (app_voice.cc:292)
   → app_ui_deinit (app_ui.c:412) → app_ui_hide (app_ui.c:407)
    → lv_screen_load → lv_obj_add_flag → lv_obj_invalidate
-    → lv_obj_tree_walk → lv_obj_get_display → lv_obj_get_parent   ← 崩在这
+    → lv_obj_tree_walk → lv_obj_get_display → lv_obj_get_parent   ← crash here
 ```
 
-**根因**：`app_ui.c` 的 `app_ui_show()` 把 `lv_screen_active()`（此刻是 app_registry 的
-**过渡屏**）缓存进 `s_previous_screen`，而 `release_transition_screen()` 在切换完成后
-就把它删了 → 离开语音时 `app_ui_hide()` 用悬空指针 `lv_screen_load()` → 解引用已释放内存。
-而"恢复上一屏"本来就多余：`switch_to()` 在 `stop()` 之前已加载过渡屏，之后又会启动下一个
-App / 回 Launcher，屏幕归属由 registry 统一管。
+**Root cause**: `app_ui_show()` in `app_ui.c` cached `lv_screen_active()` (which at that moment was `app_registry`'s **transition screen**) in `s_previous_screen`, and `release_transition_screen()` deleted it once the switch finished → leaving Voice called `lv_screen_load()` on a dangling pointer. Restoring the previous screen was unnecessary anyway since `app_registry` owns screen transitions.
 
-**修法**：`app_ui.c` 删掉 `s_previous_screen` 与其全部恢复逻辑，`app_ui_hide()` 只隐藏自己的
-chrome。全仓只有 voice 有这种写法。
+**Fix**: deleted `s_previous_screen` and all restore logic from `app_ui.c`; `app_ui_hide()` only hides its own chrome. Voice was the only app doing this.
 
-**验证**：`_diag/voice_exit_test.log`（修前）→ 必 panic；`_diag/voice_fix_verify.log`（修后）
-→ 连进连出语音两次均 `Voice App cleanly stopped. Free heap: 105 KB`，零 panic、零重启、
-堆稳定；`_diag/full_sweep.log` → 五个应用顺序进出 + 长按 OK 回首页全通。
+**Verification**: `_diag/voice_exit_test.log` (before) panicked every time; `_diag/voice_fix_verify.log` (after) entered/exited twice cleanly with `Voice App cleanly stopped. Free heap: 105 KB`, zero panics; `_diag/full_sweep.log` passed all 5 apps in order + long-press OK back to Home.
 
-### 5.7 如果将来要恢复
+### 5.7 If Restoring Codex in the Future
 
-1. 从 `_diag/removed-codex-backup-2026-09-12/codex/` 或 git 历史取回源码（注意把
-   `buddy_font_16.c` 留在 `main/fonts/`，不要再放回 codex 目录）。
-2. **先解决 I4 渲染**：把 `buddy_ui.c` 的 canvas 换成 LVGL 能混的格式，或改成
-   行缓冲直推面板。`buddy_i4.c` / `buddy_sprite.c` 是 I4 索引绘制层，可保留复用，只换最后一步输出。
-3. 再补齐 `buddy_orchestrator_process_rx()` 的接线，否则依然只是个会动的黑屏宠物。
+1. Retrieve source from `_diag/removed-codex-backup-2026-09-12/codex/` or git history (keep `buddy_font_16.c` inside `main/fonts/`).
+2. **Fix I4 rendering first**: switch `buddy_ui.c`'s canvas to an LVGL-supported format, or push line buffers directly to the panel (`buddy_i4.c` / `buddy_sprite.c` can stay).
+3. Wire up `buddy_orchestrator_process_rx()`.
 
-  - 小智 AI v2 能力矩阵（ESP-SR 唤醒 / Opus / 流式 ASR+LLM+TTS / 声纹 /
-    设备端 MCP / 云端 MCP 含 PC 桌面操作 / 支持 ESP32-C3）
-    —— 注：这适用于「语音助手」定位；本次用户澄清为「无线麦克风」定位后，
-    小智方案不再是 voice 的替代方向（已改写入 1.3~1.6）
+- Note on Xiaozhi AI v2 capability matrix (ESP-SR wake word / Opus / streaming ASR+LLM+TTS / voiceprint / device & cloud MCP / ESP32-C3 support): applies to a "voice assistant" positioning; after the user clarified "wireless microphone," Xiaozhi is no longer a replacement for Voice (updated in §1.3–§1.6).
 
 ---
 
-## 六、AI语音 通道改造：BLE → Wi-Fi UDP（2026-09-12 执行）
+## 6. AI Voice Transport Rewrite: BLE → Wi-Fi UDP (2026-09-12)
 
-方向由用户拍板：**通道重写为 Wi-Fi UDP**，且 **BLE 完全替换（不留回退）**。
-完整协议契约见 [`voice-udp-channel.md`](./voice-udp-channel.md)；此处只记「做了什么 + 实测 + 边界」。
+Direction approved by the user: **rewrite transport to Wi-Fi UDP** and **completely replace BLE (no fallback)**.
+Full protocol contract is in [`voice-udp-channel.md`](./voice-udp-channel.md); this section only records what was done, measured results, and boundaries.
 
-### 6.1 一句话
+### 6.1 In One Sentence
 
-进语音不再杀 Wi-Fi；上行音频/事件从 NimBLE notify 换成 UDP 单播；NimBLE 整层退出链接。
+Entering Voice no longer kills Wi-Fi; uplink audio/events moved from NimBLE notify to UDP unicast; NimBLE dropped out of the link completely.
 
-### 6.2 协议（设备端与 companion 共同遵守，改一侧必须同步另一侧）
+### 6.2 Protocol (Shared Contract Between Device and Companion)
 
-| type | 方向 | payload | 总长（含 1B type） |
+| type | Direction | payload | Total length (incl. 1B type) |
 | --- | --- | --- | --- |
-| `0x01` AUDIO | 设备→电脑 | `[seq][0x80]` + 804B IMA ADPCM block | 807B |
-| `0x02` EVENT | 双向 | UTF-8 JSON 行（**含结尾 `\n`**） | ≤ 513B |
-| `0x03` BEACON | 电脑→设备 | `{"v":1,"role":"pc","port":33333}`，每 1s 广播 | ~40B |
-| `0x04` PING | 设备→电脑 | 空，每 2s 一发，**只判活**（不派发到 relay） | 1B |
+| `0x01` AUDIO | Device→PC | `[seq][0x80]` + 804B IMA ADPCM block | 807B |
+| `0x02` EVENT | Bidirectional | UTF-8 JSON line (**with trailing `\n`**) | ≤ 513B |
+| `0x03` BEACON | PC→Device | `{"v":1,"role":"pc","port":33333}`, broadcast every 1s | ~40B |
+| `0x04` PING | Device→PC | Empty, every 2s, **keepalive only** (not dispatched to relay) | 1B |
 
-- 端口 **33333**；companion = 服务端（bind + 广播 beacon），设备 = 客户端（bind + 从 beacon 学电脑 IP）。
-- `link_up` = 已学到对端 IP **且** 距最近一次收到对端报文 < 3000ms。
-- **AUDIO 保留 BLE 时代的 2B 分片帧头**（UDP 下退化为 `[seq][0x80]`）—— 让 companion 的
-  `reassemble_adpcm()` 一行都不用改；EVENT 同样带 `\n`，`reassemble_event()` 也零改动。
+- Port **33333**; companion = server (bind + broadcast beacon), device = client (bind + learn PC IP from beacon).
+- `link_up` = peer IP learned **and** last peer packet < 3000ms ago.
+- **AUDIO keeps the BLE-era 2B fragment header** (now `[seq][0x80]`) so `reassemble_adpcm()` needs zero edits; EVENT keeps `\n` so `reassemble_event()` needs zero edits.
 
-### 6.3 改了什么
+### 6.3 What Changed
 
-**设备端（`passport-os`）**
+**Device (`passport-os`)**
 
-| 文件 | 改动 |
+| File | Change |
 | --- | --- |
-| `main/apps/voice/udp_audio.c` / `.h` | **新增**（348 行）：socket + RX 任务 + beacon 学习 + PING 判活 |
-| `main/apps/voice/mode.c` | 重写为单通道转发（原 BLE/USB 双通道 → 只剩 UDP；USB 半成品分支删除） |
-| `main/apps/voice/app_voice.cc` | 删 `suspend_wifi_driver()` / `resume_wifi_driver()`；`ble_audio_*` → `udp_audio_*` |
-| `main/apps/voice/app_state.c` / `app_ui.c` | 显示名 "BLE" → "WiFi" |
-| `main/CMakeLists.txt` | `ble_audio.c` → `udp_audio.c`；REQUIRES 去掉 `bt` |
-| `main/apps/voice/ble_audio.c` / `.h` | **删除**（747 行；备份见 §6.7） |
+| `main/apps/voice/udp_audio.c` / `.h` | **New** (348 lines): socket + RX task + beacon learning + PING keepalive |
+| `main/apps/voice/mode.c` | Rewritten as single-transport forwarder (dropped USB half-finished branch) |
+| `main/apps/voice/app_voice.cc` | Removed `suspend_wifi_driver()` / `resume_wifi_driver()`; `ble_audio_*` → `udp_audio_*` |
+| `main/apps/voice/app_state.c` / `app_ui.c` | Display label `"BLE"` → `"WiFi"` |
+| `main/CMakeLists.txt` | `ble_audio.c` → `udp_audio.c`; dropped `bt` from `REQUIRES` |
+| `main/apps/voice/ble_audio.c` / `.h` | **Deleted** (747 lines; backup in §6.7) |
 
-**companion（`folo-ai-passport-voice/companion/`）**
+**Companion (`folo-ai-passport-voice/companion/`)**
 
-| 文件 | 改动 |
+| File | Change |
 | --- | --- |
-| `udp_transport.py` | **新增**：`UdpTransport`，实现既有 5 方法契约（scan/connect/write/notify/disconnect）+ beacon 循环 + 读线程 |
-| `relay.py` | `_build_transport()` 增加 `channel == "wifi"` 分支 |
-| `fre_state.py` | `VALID_CHANNELS` 加 `"wifi"`；删掉「WiFi 通道已移除」的旧报错文案 |
-| `tests/test_udp_transport.py` | **新增** 13 条单测（含与 `reassemble_adpcm` 的跨模块契约、真 socket 回环） |
+| `udp_transport.py` | **New**: `UdpTransport` implementing the existing 5-method contract (`scan`/`connect`/`write`/`notify`/`disconnect`) + beacon loop + read thread |
+| `relay.py` | Added `channel == "wifi"` branch in `_build_transport()` |
+| `fre_state.py` | Added `"wifi"` to `VALID_CHANNELS`; removed stale "WiFi channel removed" error text |
+| `tests/test_udp_transport.py` | **New**: 13 unit tests (including cross-module contract with `reassemble_adpcm` and real socket loopback) |
 
-`relay.py` 核心与 `adpcm.py` / `asr_client.py` / `inject.py` **一行未改** —— 5 方法契约吸收了一切差异。
+Core `relay.py`, `adpcm.py`, `asr_client.py`, and `inject.py` were **untouched**.
 
-### 6.4 实测结果
+### 6.4 Measured Results
 
-| 项 | 改造前 | 改造后 |
+| Item | Before | After |
 | --- | --- | --- |
-| 固件体积 | 3,108,096 B | **2,870,416 B（−232 KB）** |
-| app 分区剩余 | 26% | **32%** |
-| ELF 里的 NimBLE 符号 | 存在 | **零**（`nm` 查不到 `ble_audio*` / `nimble_port*` / `ble_gap_*` / `ble_gatts*`） |
-| 进语音时的 Wi-Fi | `StopStation()` + `esp_wifi_deinit()` | **完全不动** |
-| 传输层代码 | `ble_audio.c` 747 行 | `udp_audio.c` 348 行 |
+| Firmware size | 3,108,096 B | **2,870,416 B (−232 KB)** |
+| App partition free | 26% | **32%** |
+| NimBLE symbols in ELF | Present | **Zero** (`nm` finds no `ble_audio*` / `nimble_port*` / `ble_gap_*` / `ble_gatts*`) |
+| Wi-Fi when entering Voice | `StopStation()` + `esp_wifi_deinit()` | **Completely untouched** |
+| Transport code | `ble_audio.c` 747 lines | `udp_audio.c` 348 lines |
 
-编译 `BUILD_EXIT=0`；真机 `_diag/udp_voice.log`：进/出语音干净 —— `UDP RX task started (port 33333)`
-→ `UDP 通道就绪` → `UDP 通道已关闭`，Wi-Fi 全程在（无 `esp_wifi_deinit`）、无 NimBLE 日志，
-退出后 `Free heap: 131 KB`，无 panic。companion 单测 `13 passed`（`_diag/pytest_udp.log`）。
+Build `BUILD_EXIT=0`; hardware `_diag/udp_voice.log`: clean enter/exit (`UDP RX task started (port 33333)` → `UDP channel ready` → `UDP channel closed`), Wi-Fi stayed up, zero NimBLE logs, `Free heap: 131 KB` after exit, no panic. Companion unit tests: `13 passed` (`_diag/pytest_udp.log`).
 
-### 6.5 验证边界（未跑通的部分，需知悉）
+### 6.5 Verification Boundaries
 
-**设备→电脑的实时音频 e2e 未在本机跑通**，原因是网络拓扑而非代码：设备已连 `ZTE-2302-5G`、
-拿到 `sta ip: 192.168.5.4`，而本机唯一可路由地址是 `192.168.1.3`（以太网），Wi-Fi 网卡均为
-「已断开连接」；`Test-Connection 192.168.5.4` 返回 False。
+**Live device→PC audio e2e was not run on this machine** due to network topology, not code: the device connected to `ZTE-2302-5G` (`sta ip: 192.168.5.4`), while this PC's only routable interface was `192.168.1.3` (Ethernet, Wi-Fi adapters disconnected); `Test-Connection 192.168.5.4` returned False.
 
-→ 复现 e2e 只需：在一台**与设备同网段**的电脑上，把 companion 的 `channel` 设为 `wifi`
-（`udp_port` 留空即默认 33333）后跑 `relay.py`；首次运行需在防火墙弹窗放行入站 UDP 33333。
+To reproduce e2e: run `relay.py` on a PC **on the same subnet as the device** with companion `channel` set to `wifi` (`udp_port` blank = 33333), and allow inbound UDP 33333 in the firewall popup.
 
-### 6.6 遗留风险（沿用 `voice-udp-channel.md` §8）
+### 6.6 Residual Risks (Same as `voice-udp-channel.md` §8)
 
-1. 需同子网；路由器若开 **AP 隔离（client isolation）** 则 beacon 到不了设备 → 永远 OFFLINE。
-2. **无加密无鉴权**（本次唯一安全回退）：同网段任意主机可伪造 beacon / 下行 JSON。
-3. 单设备假设（端口固定 33333，同网关两套设备会冲突）。
-4. Wi-Fi 常驻 + LVGL + 采集并存的堆余量已实测（退出后 131 KB），但**连续长时间录音**未压测。
+1. Requires same subnet; router **AP isolation (client isolation)** blocks beacons → permanently OFFLINE.
+2. **No encryption or authentication** (sole security regression): any host on the subnet can spoof beacons or downlink JSON.
+3. Single-device assumption (fixed port 33333; two devices on the same gateway conflict).
+4. Resident Wi-Fi + LVGL + capture heap headroom checked after exit (131 KB), but **continuous long-duration recording** not yet stress-tested.
 
-### 6.7 补充清理（本次复核发现）
+### 6.7 Follow-up Cleanup
 
-设计文档 §7 计划移除 `ble_audio.c/.h`，但复核时发现这两个文件**仍在工作区**（git 显示 `M`，
-即被改过但未删）。确认它们**未进 `main/CMakeLists.txt` 的 SRCS、也无任何 `#include "ble_audio.h"`**
-（全仓仅剩注释提及）→ 属孤立死代码，已删除。
+Design doc §7 slated `ble_audio.c/.h` for removal, yet review found both files **still sitting in the workspace** (git showed `M`). Confirmed they were **not in `main/CMakeLists.txt` SRCS and had zero `#include "ble_audio.h"`** → orphaned dead code, now deleted.
 
-- 备份：`_diag/removed-ble-backup-2026-09-12/`（`ble_audio.c` 747 行 + `ble_audio.h` 128 行，完整）。
-- git 历史同样可恢复（`git show HEAD:main/apps/voice/ble_audio.c`）。
-- 删除后重新编译校验（`_diag/build_udp2.log`）→ **构建不受影响**（这两个文件本就没参与编译）。
+- Backup: `_diag/removed-ble-backup-2026-09-12/` (`ble_audio.c` 747 lines + `ble_audio.h` 128 lines).
+- Recoverable from git history (`git show HEAD:main/apps/voice/ble_audio.c`).
+- Rebuilt to verify (`_diag/build_udp2.log`) → **build unaffected**.

@@ -1,57 +1,57 @@
-# Passport OS v0.2.0-rc.73 · 小智连接稳定、联网自动恢复、AI 周报与 Studio 固件升级
+# Passport OS v0.2.0-rc.73 · Reliable Xiaozhi Connection, Auto-Reconnect, AI Weekly & Studio Firmware Upgrade
 
-本版重点修复小智对话中「无法连接服务器」，让音乐、播客与 Wi-Fi 在网络波动后自动恢复，同时修复 AI 资讯、新增 AI 周报，并给电脑伴侣 Studio 加上固件备份与安全升级。本说明涵盖 rc.71 之后的全部改动（rc.72 未单独发布）。
+This release fixes "Unable to connect to server" during Xiaozhi conversations, lets Music, Podcasts, and Wi-Fi recover automatically after network blips, fixes AI News while adding AI Weekly, and adds firmware backup and safe upgrade to AI Passport Studio. These notes cover all changes since rc.71 (rc.72 was not released separately).
 
-## 小智连接
+## Xiaozhi Connection
 
-- **修复对话中说一两句就显示「无法连接服务器」。** 原因是设备发送语音的等待时间只有 0.15 秒，网络稍一停顿，连接就被设备自己断开。现在可以等待 3 秒，短暂卡顿不再断线。
-- 开口说话时优先发送语音；小智同步工具列表的数据只在语音间隙发送，不再与麦克风抢网络。语音发送缓冲由约 2 帧增至约 8 帧，短暂卡顿不再丢字。
-- 说话前先把 Wi-Fi 切到全速，开头几帧语音不再受省电模式影响。
-- 空闲约一分钟后服务器会关闭连接。设备不再在后台反复重连（以前每小时 50 多次，任何一次失败都会挂上「无法连接服务器」），而是显示「待命 · 确定说话」，按确定或双击时约 1 秒重新连上并开始聆听；对话中途断网则显示「连接中断 · 确定重连」。
-- 断线瞬间按下确定不再被忽略；连接失败的日志会记录当时的内存情况，便于排查。
+- **Fixed "Unable to connect to server" after a sentence or two.** The device previously waited only 0.15 s when sending voice data, so brief network stalls caused the device to drop the connection itself. It now waits up to 3 s, avoiding disconnects on short hiccups.
+- Prioritizes voice packets while speaking; Xiaozhi tool-list sync traffic only sends during pauses in speech instead of competing with the microphone. Voice send buffer increased from ~2 frames to ~8 frames to prevent dropped words during brief stalls.
+- Switches Wi-Fi to full performance before speaking so the first few frames are unaffected by power-save mode.
+- After ~1 minute of idle time, the server closes the connection. Instead of repeatedly reconnecting in the background (previously 50+ times per hour, where any failure showed "Unable to connect to server"), the device shows "Standby · Confirm to talk" and reconnects in ~1 s to start listening on confirm or double-click. Mid-conversation disconnects show "Disconnected · Confirm to reconnect".
+- Pressing confirm at the exact moment of disconnect is no longer ignored; connection-failure logs now include memory state for diagnostics.
 
-## 小智 AI 资讯
+## Xiaozhi AI News
 
-- **AI 日报、AI 热点、AI 资讯恢复可用。** AIHOT 接口改为只发送压缩内容后，设备之前一律提示「暂时无法连接 AIHOT」。现在设备会请求并在本机解压压缩内容。
-- **新增 AI 周报**：问「这周 AI 圈有什么大事？」或「播报本周 AI 周报」，小智会讲本周头条、总述和各栏目的重点。
-- 日报和周报改用 AIHOT 为语音助手准备的精简版内容，体积比原来小约 40%，在小智说话时也有足够内存完成解压；之前周报会提示「设备内存不足」。
-- 小智设备工具由 27 项增至 28 项。
+- **AI Daily, AI Trending, and AI News work again.** After the AIHOT API switched to compressed-only responses, the device always reported "Unable to reach AIHOT". It now requests and decompresses responses locally.
+- **Added AI Weekly**: ask "What happened in AI this week?" or "Play this week's AI Weekly", and Xiaozhi reads the top headline, summary, and section highlights.
+- Daily and Weekly digests now use AIHOT's compact voice-assistant payloads (~40% smaller), leaving enough memory to decompress while Xiaozhi is speaking; previously AI Weekly reported "Out of memory".
+- Xiaozhi device tools expanded from 27 to 28.
 
-## 音乐、播客与听书
+## Music, Podcasts & Audiobooks
 
-- 路由器短暂断开时，网易云与 QQ 音乐会等 Wi-Fi 恢复（最长 60 秒，按键可中断）后自动接着播放，不再停在「网络中断」等待按键。
-- 切歌时获取播放地址失败会自动重试两次，不会因为一次网络波动停下整个歌单。
-- QQ 音乐手动重试时若换到下一首，从头开始播放（之前会从上一首的进度开始，甚至无法播放）；离线时不再一次跳过整页歌曲。
-- 长歌曲和长单集在播放中途多次网络波动也能继续（之前每首最多重连两次）；重连等待由 2.5 秒放宽到 6 秒。
-- 播客、听书等待网络时显示「重连中」，不再显示「已暂停」（此时按确定反而会真正暂停）。
-- 修复网易云与 QQ 音乐在网络较慢、缓冲时间较长时被误判为「无法播放」的问题；电台缓冲期间不再误判解码超时。
-- QQ 音乐翻页或「换一批」加载失败后按返回，会回到原来的页面和位置。
-- QQ 音乐全部由设备直接连接；不再使用早期需要电脑代理的方式，Studio 中相应的旧代码和依赖已移除。
+- On brief router drops, NetEase Cloud Music and QQ Music wait for Wi-Fi to return (up to 60 s, interruptible by button press) and automatically resume playback instead of stopping at "Network lost".
+- Fetching a playback URL when changing tracks now retries twice automatically so a single network hiccup doesn't halt the whole playlist.
+- When manually retrying in QQ Music and advancing to the next song, playback now starts from 0:00 (previously started at the prior song's offset, sometimes failing to play); offline errors no longer skip an entire page of songs at once.
+- Long tracks and episodes survive multiple mid-stream network blips (previously limited to 2 reconnects per track); reconnect wait widened from 2.5 s to 6 s.
+- Podcasts and Audiobooks show "Reconnecting" while waiting for the network instead of "Paused" (where pressing confirm would actually pause).
+- Fixed NetEase Cloud Music and QQ Music falsely reporting "Cannot play" during slow buffering; Radio no longer triggers decode timeout while buffering.
+- Pressing Back after a failed QQ Music pagination or "Refresh batch" load returns to the previous page and position.
+- QQ Music connects directly from the device everywhere; legacy PC-proxy paths and corresponding Studio code/dependencies were removed.
 
-## Wi-Fi 与首页
+## Wi-Fi & Home
 
-- 熄屏待机时路由器重启，设备会在几十秒内重新连上（之前要等 5 分钟）。
-- Wi-Fi 驱动拒绝连接请求时改为稍后重试，不再卡住或重启。
-- 首页天气与 PM2.5 不再因一次 0.5 秒的网络停顿而获取失败（之前 PM2.5 会空白 30 分钟）。
+- If the router reboots while the screen is off in standby, the device reconnects within tens of seconds (previously waited 5 minutes).
+- When the Wi-Fi driver rejects a connect request, the device retries later instead of hanging or rebooting.
+- Home weather and PM2.5 no longer fail on a single 0.5 s network stall (previously left PM2.5 blank for 30 minutes).
 
-## 电脑伴侣 Studio
+## AI Passport Studio
 
-- 新增「固件升级」页：自动识别串口，升级前自动整片备份 8 MB，只向应用分区 `0x10000` 写入并读回校验。写入 `0x0` 的完整镜像属于高风险操作，需要校验镜像并手动输入 `FULL` 确认，且不允许把 `app.bin` 写到 `0x0`。
-- 新增 Windows 便携版打包（解压即用）。
-- 修复 Muse 状态记录与刷新时序的偶发问题。
+- Added a "Firmware Upgrade" page: auto-detects serial port, performs an automatic 8 MB full-flash backup before upgrading, writes only to the `0x10000` app partition, and verifies readback. Writing a full image to `0x0` is gated as high-risk, requiring image verification and typing `FULL` to confirm, and blocks writing `app.bin` to `0x0`.
+- Added Windows portable packaging (extract and run).
+- Fixed intermittent Muse status logging and refresh timing issues.
 
-## 项目主页
+## Project Homepage
 
-- GitHub 首页重写：首行提供「AI 一键安装」指令，可直接发给 AI 助手代为备份、下载、烧录与配网（见 `docs/AI_INSTALL.md`）；各功能配有实机动图。
+- Rewrote the GitHub README: leading with an "AI One-Click Install" prompt you can hand to an AI assistant to handle backup, download, flashing, and provisioning (see `docs/AI_INSTALL.md`); added live device GIFs for each feature.
 
-## 已知限制
+## Known Limitations
 
-- AI 资讯来自 AIHOT（aihot.news），需要设备联网；AIHOT 服务不可用或访问过于频繁时，小智会如实说明。
-- Wi-Fi 需要网页登录的网络（如酒店、商场）、真实断网恢复、弱网下的小智长对话、续航与电流尚未在现场实测。
-- 尚未处理：外网中断（Wi-Fi 仍连接）时播客、听书需按键恢复且可能降为 32K 音质；电台在外网中断时会自动换台；Wi-Fi 能连上但路由器不分配地址时设备会一直停在连接中。
+- AI News comes from AIHOT (aihot.news) and requires internet access; when AIHOT is unavailable or rate-limited, Xiaozhi explains honestly.
+- Captive-portal Wi-Fi networks (e.g., hotels, malls), real-world outage recovery, long Xiaozhi conversations over weak networks, battery life, and current draw have not been field-tested yet.
+- Not yet handled: when internet drops while Wi-Fi remains connected, Podcasts and Audiobooks require a button press to resume and may drop to 32K quality; Radio auto-switches stations on internet loss; if Wi-Fi associates but the router never assigns an IP, the device stays on Connecting.
 
-## 安装与校验
+## Installation and Verification
 
-目标设备为 8 MiB Flash 的 ESP32-C3，应用分区为 4 MiB。已有 Passport OS 设备使用包内的 `FoloToy-AI-Passport-v0.2.0-rc.73-app.bin`，写入地址为 `0x10000`，原有设置、登录和文件都会保留。完整初始化镜像名称以 `-full.bin` 结尾，供首次安装或整机恢复使用。操作步骤见源码中的 `docs/safe-flashing.zh_CN.md`，也可以使用 Studio 的「固件升级」页。
+Target hardware is ESP32-C3 with 8 MiB Flash and a 4 MiB app partition. Existing Passport OS devices should use `FoloToy-AI-Passport-v0.2.0-rc.73-app.bin` written at `0x10000` to keep existing settings, logins, and files. The full initialization image ends in `-full.bin` and is for first-time installs or full device recovery. See `docs/safe-flashing.zh_CN.md` in the source archive, or use Studio's "Firmware Upgrade" page.
 
-包内 `verification.json` 记录本次验证范围，`manifest.json` 记录固件大小、应用分区余量及源码快照信息，`SHA256.txt` 可用于核对文件。
+`verification.json` records the verification scope, `manifest.json` records firmware size, app partition headroom, and source snapshot info, and `SHA256.txt` can be used to verify files.

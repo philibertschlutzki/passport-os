@@ -1,16 +1,16 @@
-# Passport OS v0.2.0-rc.64 · 音乐接入前的本地测试基线
+# Passport OS v0.2.0-rc.64 · Local Test Baseline Before Music Integration
 
-本候选版保存 2026-12-11 的本地工作区，供后续 QQ 音乐接入实验对照和回退。设备音乐应用使用网易云音乐。安装包附有与本次构建对应的源码快照，其中包含 Windows 电脑伴侣 Studio。
+This candidate preserves the local workspace as of 2026-12-11 as a comparison and rollback baseline for upcoming QQ Music integration experiments. The device music app uses NetEase Cloud Music. The package includes a source snapshot matching this build, including the Windows companion app Studio.
 
-## 本版内容
+## Contents
 
-- 播客与听书支持断点续播、主备音源切换、同集地址续签，以及 Wi-Fi 接通后继续先前的播放请求。
-- 电台处理长时间缓冲和停滞的 HLS 直播列表。网易云在音频输出失败时保留当前曲目和已播放位置。
-- 播放器按需复用电台和 Muse 的缓冲区。媒体播放期间按较小条带绘制截图，给网络和解码留出运行内存。
-- 流媒体播放器登记 MP3、AAC 和 MPEG-TS。小智语音走独立的 Opus 路径。
+- Podcasts and Audiobooks support resume playback, primary/backup source failover, per-episode URL renewal, and resuming pending playback requests once Wi-Fi reconnects.
+- Radio handles long buffering periods and stalled HLS live playlists. NetEase Cloud Music keeps the current track and playback position when audio output fails.
+- The media player reuses Radio and Muse buffers on demand. During media playback, screenshots are rendered in smaller strips to leave runtime memory for networking and decoding.
+- The streaming player registers MP3, AAC, and MPEG-TS. Xiaozhi voice uses a separate Opus path.
 
-## 安装与校验
+## Installation and Verification
 
-目标设备为 8 MiB Flash 的 ESP32-C3，应用分区为 4 MiB。已有 Passport OS 设备使用包内的 `FoloToy-AI-Passport-v0.2.0-rc.64-app.bin`，写入地址为 `0x10000`。完整初始化镜像名称以 `-full.bin` 结尾，供首次安装或整机恢复使用。操作步骤见源码中的 `docs/safe-flashing.zh_CN.md`。
+Target hardware is ESP32-C3 with 8 MiB Flash and a 4 MiB app partition. Existing Passport OS devices should use `FoloToy-AI-Passport-v0.2.0-rc.64-app.bin` written at `0x10000`. The full initialization image ends in `-full.bin` and is for first-time installs or full device recovery. See `docs/safe-flashing.zh_CN.md` in the source archive for steps.
 
-包内 `verification.json` 记录本次验证范围，`manifest.json` 记录固件大小、应用分区余量及源码快照信息，`SHA256.txt` 可用于核对文件。
+`verification.json` records the verification scope, `manifest.json` records firmware size, app partition headroom, and source snapshot info, and `SHA256.txt` can be used to verify files.

@@ -1,41 +1,41 @@
-# Passport OS v0.2.0-rc.77 · 日光与静夜两套新主题、播客自动续播与一批稳定性修正
+# Passport OS v0.2.0-rc.77 · Daylight & Quiet Night Themes, Podcast Auto-Advance & Stability Fixes
 
-本版重点：新增「日光」「静夜」两套主题；播客听完一集会接着放更新的一期；修正 Wi-Fi、电台、QQ 音乐的一批断网和重连问题。原有五套主题的画面和默认主题都不变。
+Highlights of this release: added two new themes, "Daylight" and "Quiet Night"; Podcasts advance to a newer episode after finishing one; fixed several Wi-Fi, Radio, and QQ Music disconnect/reconnect issues. All five existing themes and the default theme remain unchanged.
 
-## 新主题「日光」「静夜」
+## New Themes: Daylight & Quiet Night
 
-- 在「设置」的外观主题里选择，也可以对小智说“切换到静夜主题”。
-- 首页改为名片版式：人像、大字时间、日期、姓名签名，以及天气、湿度、风和 PM2.5。
-- 应用页为九宫格，一页显示 9 个应用。
-- 小智页是一颗会变表情的光球，长回复自动转为适合阅读的版式。
-- 收音机和播客沿用调频刻度、喇叭网和磁带卡座，重新打磨了细节。其他页面只更换配色和圆角。
-- Studio 的主题按钮暂时没有这两套，请在设备上切换。刷回旧版固件后会显示为经典绿。
+- Select them under Settings → Theme, or tell Xiaozhi "Switch to Quiet Night theme".
+- Home screen uses a card layout: portrait, large clock, date, name & signature, plus weather, humidity, wind, and PM2.5.
+- App drawer uses a 3×3 grid showing 9 apps per page.
+- Xiaozhi screen features a glowing orb that changes expressions; long replies automatically switch to a reading layout.
+- Radio and Podcasts retain the tuning dial, speaker grille, and cassette deck with refined details. Other pages update palette and corner radii.
+- Studio does not have buttons for these two themes yet—switch them on the device. Downgrading to older firmware falls back to Classic Green.
 
-## 播客、听书与电台
+## Podcasts, Audiobooks & Radio
 
-- 播客单集听完后标记「已听完」，「继续收听」和重进节目会转到更新的一期。
-- 热门、今日主题等分类每天换更多内容，减少重复。
-- 没有音频地址的单集标记「暂无音频」，听书不再误报为需付费。
-- 电台反复断流时会逐步放慢重连；自动跳台不再改掉你手动选的电台。
+- Finished podcast episodes are marked "Played"; "Continue Listening" and re-entering the show advance to a newer episode.
+- Popular, Today's Topic, and other categories rotate more fresh content daily to reduce repeats.
+- Episodes without an audio URL are marked "No audio", and Audiobooks no longer misreport them as paid.
+- Radio backs off reconnects progressively during repeated drops; auto-switching stations no longer overwrites the station you manually selected.
 
-## Wi-Fi 与设置
+## Wi-Fi & Settings
 
-- 输入 Wi-Fi 密码更顺手：空格、连接、删除、大小写、数字/字母固定在底行，长按上下键可以连续移动，不会再清空已输入的密码。
-- 连上热点却拿不到网络地址时，会自动重试，再换下一个已存网络。
-- 音量调节立即生效，停手后再保存。
+- Easier Wi-Fi password entry: Space, Connect, Delete, Case, and Numbers/Letters are pinned to the bottom row; holding Up/Down scrolls continuously without clearing typed text.
+- If the device associates with a hotspot but gets no IP address, it retries automatically and then moves on to the next saved network.
+- Volume changes take effect immediately and save once you stop adjusting.
 
-## 其他修正
+## Other Fixes
 
-- 低电量提示、配对码和麦克风标记不再被全屏名片盖住。
-- 低电量变暗后，充电到 15% 自动恢复亮度。
-- QQ 音乐断网时不再把整页歌标为已播；下一首没取到时，按确定重试。
-- 小智隔一段时间再进入时，连接更快。
-- 减少不必要的重绘，简体应用镜像比 rc.76 小约 55 KB。
+- Low-battery warnings, pairing codes, and mic indicators are no longer covered by the full-screen contact card.
+- After low-battery dimming, charging back to 15% automatically restores brightness.
+- QQ Music no longer marks an entire page of songs as played when offline; when the next track fails to fetch, press Confirm to retry.
+- Xiaozhi reconnects faster when re-entering after sitting idle.
+- Cut unnecessary redraws, making the Simplified Chinese app image ~55 KB smaller than rc.76.
 
-## 升级
+## Upgrading
 
-已安装 Passport OS 的设备请先备份，再用 `-app.bin` 写入 `0x10000`，或在 Studio「更新中心」升级，设置和名片都会保留。`-full.bin` 只用于首次安装或确认要重装时，写入 `0x0`。
+On devices with Passport OS already installed, back up first and write `-app.bin` to `0x10000`, or upgrade via Studio's "Update Center" to preserve settings and contact card. Use `-full.bin` at `0x0` only for first-time installs or intentional reinstalls.
 
-## 验证范围
+## Verification Scope
 
-完整主机回归、简繁两版构建、分区、SRAM 和公开默认值检查通过。简体版在 ESP32-C3 上以保留资料方式升级，用串口模拟按键检查了静夜主题的首页、应用页、收音机和播客。「日光」主题和繁体版没有上机检查。实体按键手感、长时间播放、真人语音和续航仍待验证。
+Full host regression, Simplified and Traditional Chinese builds, partition, SRAM, and public defaults checks passed. The Simplified Chinese build was upgraded on ESP32-C3 with data preserved, checking the Quiet Night home screen, app drawer, Radio, and Podcasts via serial-simulated keys. The Daylight theme and Traditional Chinese build were not checked on hardware. Physical button feel, long-duration playback, live voice, and battery life remain to be verified.

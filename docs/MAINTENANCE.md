@@ -1,54 +1,54 @@
-# 维护方法
+# Maintenance Guide
 
-## 日常小改动
+## Routine Small Changes
 
-从 `AGENTS.md` 与当前状态定位模块，修改源码，跑对应测试；交付前执行完整主机回归。只更新当前状态中的变化和验证结果，不重复维护多份历史说明。
+Locate the relevant module starting from `AGENTS.md` and the current status doc, edit the source code, and run the corresponding tests; run the full host regression suite before delivery. Update only the changed items and verification results in the current status doc instead of maintaining duplicate historical notes.
 
-## 环境和命令
+## Environment and Commands
 
-使用 ESP-IDF 5.5.3（CI 同为 5.5.3）。
+Use ESP-IDF 5.5.3 (same version as CI).
 
-**Windows 用户**：在 WSL `Ubuntu-24.04` 中操作，ESP-IDF 安装在 `/opt/esp-idf`。进入本目录对应 WSL 路径：
+**Windows users**: Work inside WSL `Ubuntu-24.04`, where ESP-IDF is installed at `/opt/esp-idf`. Enter the corresponding WSL path for this directory:
 
 ```bash
 cd /mnt/f/WORK/AI硬件/passport-os-current
 ```
 
-**macOS / Linux / WSL**：进入仓库根目录：
+**macOS / Linux / WSL**: Enter the repository root:
 
 ```bash
 bash tools/test-host.sh
-bash build.sh            # 本地开发构建
-bash build.sh release    # 发布配置构建并校验
+bash build.sh            # Local development build
+bash build.sh release    # Release-configuration build and verification
 ```
 
-主机测试需要 Python 3、C/C++ 编译器、Node.js 及脚本用到的常规工具。首次固件构建需按 `dependencies.lock` 准备 managed_components；本精简目录不携带约 210 MB 的下载缓存。原目录有相同依赖缓存，必要时可复用副本，不能改旧目录的依赖。
+Host tests require Python 3, a C/C++ compiler, Node.js, and standard tools used by the scripts. The first firmware build requires preparing `managed_components` according to `dependencies.lock`; this trimmed directory does not include the ~210 MB download cache. The original directory has the same dependency cache—a copy can be reused if needed, but do not modify dependencies in the old directory.
 
-`build.sh` 依次从 `IDF_DIR`、`IDF_PATH` 和常见安装位置（`~/.espressif/v5.5.3/esp-idf`、`/opt/esp-idf`、`~/esp/esp-idf`）查找 ESP-IDF，兼容标准安装与 macOS EIM 安装。已激活其它版本时请显式传入 `IDF_DIR`，避免混用工具链。`build.sh` 每次从 `sdkconfig.defaults` 生成配置，避免旧 sdkconfig 破坏内存预算。不要删 CMake 的内存配置检查。`bash build.sh release` 是独立发布配置构建，不表示已经发布；`diag` 是诊断构建，不能当正式包。
+`build.sh` searches for ESP-IDF in `IDF_DIR`, `IDF_PATH`, and common installation paths (`~/.espressif/v5.5.3/esp-idf`, `/opt/esp-idf`, `~/esp/esp-idf`), supporting both standard installs and macOS EIM installs. If another version is already activated, pass `IDF_DIR` explicitly to avoid mixing toolchains. `build.sh` regenerates the configuration from `sdkconfig.defaults` on every run so stale sdkconfig files cannot break the memory budget. Do not remove the CMake memory-configuration checks. `bash build.sh release` is a standalone release-configuration build and does not mean a release has been published; `diag` is a diagnostic build and must not be used as an official package.
 
-固件交付检查（在载入 ESP-IDF 的 shell 中）：
+Firmware delivery checks (in a shell with ESP-IDF loaded):
 
 ```bash
 idf.py -B build merge-bin -o FoloToy-AI-Passport-full.bin
 python3 tools/verify_firmware.py build
 ```
 
-`python3 tools/check_repo.py --firmware-fork` 做仓库检查；`bash tools/validate.sh --static` 还会运行 actionlint 和完整主机测试，首次缺工具时安装脚本需要联网。Git 关联与当前审阅分支以 `docs/CURRENT.md` 为准。
+`python3 tools/check_repo.py --firmware-fork` runs repository checks; `bash tools/validate.sh --static` also runs `actionlint` and the full host test suite (the install script needs network access the first time tools are missing). Refer to `docs/CURRENT.md` for Git links and the current review branch.
 
-## 设备更新
+## Device Updates
 
-先确认实际串口和用户当前操作范围。完整镜像写 `0x0`，只用于首次安装或彻底重置；日常升级默认保留现场资料，仅更新 `0x10000` 应用分区，写后读回验证并确认非应用区保持。未获得全清授权时，不要全片擦除或将合并镜像覆盖已有设备资料。
+First confirm the actual serial port and the user's intended scope of operation. Full images are written to `0x0` and are only for first-time installs or full resets; routine upgrades preserve on-device data by default, updating only the `0x10000` app partition, reading back after write to verify, and confirming non-app regions remain untouched. Without explicit full-erase authorization, do not erase the entire flash or overwrite existing device data with a merged image.
 
-分区布局见 `partitions.csv`：bootloader `0x0`、分区表 `0x8000`、NVS `0x9000/0x6000`、phy_init `0xF000/0x1000`、factory app `0x10000/0x400000`、cardid `0x410000`、storage `0x420000`。
+Partition layout (see `partitions.csv`): bootloader `0x0`, partition table `0x8000`, NVS `0x9000/0x6000`, phy_init `0xF000/0x1000`, factory app `0x10000/0x400000`, cardid `0x410000`, storage `0x420000`.
 
-完整的分平台命令、备份步骤和误刷恢复流程见 [安全刷机指南](safe-flashing.zh_CN.md)。核心约束：`idf.py -p <端口> app-flash` 或 `esptool ... 0x10000 <app.bin>` 只写应用分区，保留 NVS（Wi-Fi/设置）、cardid 和 storage；应用镜像写到 `0x0` 会导致 `rst:0x7 (TG0WDT_SYS_RST)`、`Invalid image block, can't boot` 的反复重启。串口日志出现 `Loaded app from partition at offset 0x10000`、`Passport OS Boot Complete`，发送 `v` 后 `heap_ok=1`，才算启动正常。
+For complete per-platform commands, backup steps, and recovery from mis-flashed offsets, see the [Safe Flashing Guide](safe-flashing.zh_CN.md). Core constraint: `idf.py -p <port> app-flash` or `esptool ... 0x10000 <app.bin>` writes only the app partition and preserves NVS (Wi-Fi/settings), cardid, and storage; writing an app image to `0x0` causes a boot loop with `rst:0x7 (TG0WDT_SYS_RST)` and `Invalid image block, can't boot`. Boot is considered healthy only when the serial log prints `Loaded app from partition at offset 0x10000`, `Passport OS Boot Complete`, and sending `v` reports `heap_ok=1`.
 
-`firmware/passport-os-app.bin` 已更新为 rc.58 发布配置应用镜像，不是完整初始化镜像；源码改动并构建后，它不会自动更新。只有重新校验并更新状态/校验清单后才替换它。所有固件以 SHA256 为准。
+`firmware/passport-os-app.bin` has been updated to the rc.58 release-configuration app image; it is not a full initial image, and it does not update automatically when source code is edited and rebuilt. Only replace it after re-verifying and updating the status/checksum manifest. All firmware images are tracked by SHA256.
 
-## 原目录与交接校验
+## Original Directory and Handoff Verification
 
-旧项目 `F:/WORK/AI硬件/passport-os` 是本次整理前的完整历史档案，保留旧文档、构建和发布包；旁边 `_diag` 保留实机证据和私密备份。日常只维护新目录。不要让 AI 同时加载两个项目。
+The old project at `F:/WORK/AI硬件/passport-os` is the complete historical archive from before this cleanup, preserving old docs, builds, and release packages; the adjacent `_diag` directory holds on-device evidence and private backups. Maintain only the new directory day to day. Do not have AI load both projects at the same time.
 
-`firmware/snapshot-manifest.json` 保存复制文件 SHA256 与源 Git HEAD；该 HEAD 仅供追溯，快照包含未提交及新增文件。源码及生成资源按原字节复制，历史测试输出被排除。2026-11-08 已复制固定版本依赖缓存，并从新目录完成 rc.57 发布配置全量构建与校验。源码快照仍不包含可再生成的 build-public 和 managed_components。
+`firmware/snapshot-manifest.json` stores SHA256 hashes of copied files and the source Git HEAD; that HEAD is for traceability only, as the snapshot includes uncommitted and newly added files. Source code and generated assets were copied byte-for-byte, and historical test outputs were excluded. On 2026-11-08, the pinned-version dependency cache was copied over and a full rc.57 release-configuration build and verification were completed from the new directory. The source snapshot still excludes regenerable `build-public` and `managed_components`.
 
-本次整理仅调整 `.gitignore` 和源码打包工具的文件清单：收录 AGENTS 与诊断默认配置；公开文档在后续远程基线整理中恢复，见 `docs/CURRENT.md`。运行源码、资源、测试及构建配置保持原字节。源码打包已做不生成发布包的 dry-run，确认精简文档会随下次打包保留。
+This cleanup only adjusted `.gitignore` and the file list of the source packaging tool: including `AGENTS` and diagnostic default configs; public docs were restored in a subsequent remote baseline cleanup (see `docs/CURRENT.md`). Runtime source code, assets, tests, and build configs remain byte-for-byte unchanged. A dry-run of source packaging (without generating a release package) confirmed that the streamlined docs will be retained in the next packaging run.

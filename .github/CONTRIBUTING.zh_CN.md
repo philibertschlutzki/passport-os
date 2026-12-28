@@ -1,44 +1,37 @@
 <p align="right">
-  <strong>简体中文</strong> · <a href="CONTRIBUTING.md">English</a>
+  <strong>zh_CN</strong> · <a href="CONTRIBUTING.md">English</a>
 </p>
 
-# 贡献指南
+# Contributing Guide
 
-感谢你为 FoloToy AI Passport 贡献代码、文档、固件和反馈。本仓库是面向 AI agent 的
-开源可穿戴 AI 硬件的开发基线。它常被 fork 后二次开发，fork 用户约定见
-[`docs/fork-guide.zh_CN.md`](../docs/fork-guide.zh_CN.md)。
+Thank you for contributing code, documentation, firmware, and feedback to FoloToy AI Passport. This repository serves as the open-source development baseline for wearable AI hardware aimed at AI agents. It is frequently forked for customization; fork conventions are documented in [`docs/fork-guide.zh_CN.md`](../docs/fork-guide.zh_CN.md).
 
-## 开始之前
+## Before You Begin
 
-- 先读 [`AGENTS.zh_CN.md`](../AGENTS.zh_CN.md)：它是 AI agent 应遵循规则的权威入口与索引，不是本指南的替代品。
-- 先读 [`README.zh_CN.md`](../docs/README.zh_CN.md) 的硬件能力契约，以及
-  [AI 硬件开发指南](../docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md) 的完整硬件上下文。
-- 参与社区时请遵守 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)；普通使用问题见 [`SUPPORT.md`](SUPPORT.md)。
-- 不要提交凭证、令牌、授权文件或个人数据。
-- 仓库的 `main` 分支始终与上游基线保持同步；fork 用户在 `feature/*` 分支开发功能（见 `docs/fork-guide.md`）。
+- Read [`AGENTS.zh_CN.md`](../AGENTS.zh_CN.md) first: it is the authoritative entry point and rule index for AI agents, not a replacement for this guide.
+- Read the hardware capability contract in [`README.zh_CN.md`](../docs/README.zh_CN.md) and the full hardware context in the [AI Hardware Development Guide](../docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md).
+- Follow [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) when participating in the community; see [`SUPPORT.md`](SUPPORT.md) for general usage questions.
+- Do not commit credentials, tokens, authorization files, or personal data.
+- Keep the `main` branch synced with the upstream baseline; fork users should develop on `feature/*` branches (see `docs/fork-guide.md`).
 
-## 开发与验证
+## Development and Verification
 
-使用 ESP-IDF 5.5.3。全新机器先按
-[环境引导](../docs/development/engineering/environment-setup.zh_CN.md)完成安装。
+Use ESP-IDF 5.5.3. On a fresh machine, follow the [environment setup guide](../docs/development/engineering/environment-setup.zh_CN.md) first.
 
-编译优先运行仓库固件门禁。全新安装或彻底重置时把验证过的合并镜像写入 `0x0`；
-保留配网和资料的升级只写 `0x10000` 应用分区，不能把应用镜像写到 `0x0`。详见
-[安全刷机指南](../docs/safe-flashing.zh_CN.md)。以下直接 IDF 命令只用于增量开发。
+Prefer running the repository firmware gate when building. For fresh installs or full resets, write the verified merged image to `0x0`; for upgrades that preserve Wi-Fi and user data, write only to the `0x10000` app partition—never write an app image to `0x0`. See the [Safe Flashing Guide](../docs/safe-flashing.zh_CN.md). The direct IDF commands below are only for incremental development.
 
 ```bash
-source <ESP-IDF-v5.5.3-路径>/export.sh
-idf.py --version             # 必须输出 ESP-IDF v5.5.3
-./tools/validate.sh --firmware # 优先生成合并固件
-idf.py app-flash              # 只写应用分区 0x10000，保留配置
-idf.py flash monitor          # 可选：烧录当前构建并查看日志
-idf.py fullclean              # 配置过期时清空生成状态（勿用于清理用户源码改动）
+source <ESP-IDF-v5.5.3-path>/export.sh
+idf.py --version               # Must output ESP-IDF v5.5.3
+./tools/validate.sh --firmware # Preferred: build merged firmware
+idf.py app-flash               # Write only app partition 0x10000, preserving config
+idf.py flash monitor           # Optional: flash current build and view serial logs
+idf.py fullclean               # Clear generated state if config is stale (do not use to wipe source edits)
 ```
 
-`bash build.sh` 会通过 `IDF_DIR`、`IDF_PATH` 或常见安装位置查找 ESP-IDF，
-macOS、Linux、WSL 和 Git Bash 使用同一套命令。
+`bash build.sh` searches for ESP-IDF via `IDF_DIR`, `IDF_PATH`, or common installation paths, using the same command on macOS, Linux, WSL, and Git Bash.
 
-当前基线含一个可脱离硬件运行的纯逻辑测试：
+The current baseline includes a pure-logic test that runs without hardware:
 
 ```bash
 cc -std=c11 -Wall -Wextra -Werror -Imain \
@@ -47,37 +40,30 @@ cc -std=c11 -Wall -Wextra -Werror -Imain \
 /tmp/test_ui_pixel_math
 ```
 
-本仓库为本地开发和 CI 提供同一个验证入口：
+This repository provides a single validation entry point for both local development and CI:
 
 ```bash
 ./tools/validate.sh --static
-./tools/validate.sh --firmware  # 需要先激活 ESP-IDF 5.5.3 环境
-./tools/validate.sh             # 完整门禁
+./tools/validate.sh --firmware  # Requires ESP-IDF 5.5.3 environment activated
+./tools/validate.sh             # Full gate
 ```
 
-遵守 [`docs/development/build-and-test.zh_CN.md`](../docs/development/engineering/build-and-test.zh_CN.md) 的
-验证要求：干净的 `idf.py build` 是最低自动检查，不是硬件验收；构建结果与真机结果
-分开记录，禁止把编译通过描述成硬件验证通过。
+Follow the verification requirements in [`docs/development/build-and-test.zh_CN.md`](../docs/development/engineering/build-and-test.zh_CN.md): a clean `idf.py build` is the minimum automated check, not hardware acceptance. Record build results and on-device results separately, and never describe a passing build as passing hardware verification.
 
-## 提交 Pull Request
+## Submitting a Pull Request
 
-1. 从 `main` 创建短生命周期 `feature/*` 分支，保持一个 PR 只解决一个清晰的问题。
-2. PR 标题使用 `<type>(<scope>): <简短描述>`，例如 `feat(bsp): ...`、`docs: ...`。
-   可用 type 见 [`docs/contribution/commit-and-pr.zh_CN.md`](../docs/contribution/commit-and-pr.zh_CN.md)。
-3. Review 完整 diff，确认没有凭证、无关生成文件或意外改动。
-4. 遵守 `docs/contribution/commit-and-pr.md` 的 PR 要求：说明测试的硬件/版本、
-   行为变更摘要、构建与真机结果，链接相关 issue，并对引脚、显示旋转、codec 时钟、
-   ADC、DMA 改动显式记录观察到的真机结果。
-5. 等待 CI 和 review；除维护者显式例外外，不要直接向 `main` 推送。
+1. Create a short-lived `feature/*` branch from `main`, keeping each PR focused on one clear problem.
+2. Title PRs as `<type>(<scope>): <short description>`, e.g. `feat(bsp): ...` or `docs: ...`. See [`docs/contribution/commit-and-pr.zh_CN.md`](../docs/contribution/commit-and-pr.zh_CN.md) for allowed types.
+3. Review the full diff to ensure there are no credentials, unrelated generated files, or unintended edits.
+4. Follow the PR requirements in `docs/contribution/commit-and-pr.md`: specify the hardware/revision tested, summarize behavior changes, report build and on-device results, link related issues, and explicitly record observed on-device results for pin, display rotation, codec clock, ADC, or DMA changes.
+5. Wait for CI and review; do not push directly to `main` without an explicit maintainer exception.
 
-小型文档修正也欢迎直接提交 PR。涉及硬件、架构或用户数据的较大改动，建议先开 issue
-讨论范围和兼容性。
+Small documentation fixes are welcome directly via PR. For larger changes involving hardware, architecture, or user data, open an issue first to discuss scope and compatibility.
 
-## 贡献的许可
+## Contribution Licensing
 
-本仓库使用 [MIT](../LICENSE) 许可证。提交贡献即表示你同意按本仓库的 MIT 条款并入你的贡献。
+This repository is licensed under the [MIT](../LICENSE) License. By submitting a contribution, you agree that your contribution will be incorporated under its MIT terms.
 
-## 安全漏洞
+## Security Vulnerabilities
 
-不要在公开 issue、Pull Request 或讨论中披露漏洞、凭证或可利用细节。请按
-[`SECURITY.md`](SECURITY.md) 的私密报告流程处理。
+Do not disclose vulnerabilities, credentials, or exploitable details in public issues, Pull Requests, or discussions. Follow the private reporting process in [`SECURITY.md`](SECURITY.md).

@@ -1,49 +1,49 @@
-# Passport OS v0.2.0-rc.62 · 播客与听书、曜石工坊主题、真彩原图人像与交互升级
+# Passport OS v0.2.0-rc.62 · Podcasts & Audiobooks, Obsidian Studio Theme, True-Color Portraits & UX Upgrades
 
-2026-11-25，社区发布用本地固件包；在 `v0.2.0-rc.61` 基础上集成跨平台构建说明、真彩人像与多项新功能。
+2026-11-25, local firmware package for community release; builds on `v0.2.0-rc.61` with cross-platform build docs, true-color portraits, and several new features.
 
-## 更新内容
+## What's Changed
 
-### 新增应用（共 15 款）
+### New Apps (15 Total)
 
-- **播客**：支持热门播客、今日主题、商业资讯、故事人文、相声评书与断点续播（`继续 · 上次节目`），配备 18 格实时 PCM 电平条、音量浮显与小智语音点播及定时停播。
-- **听书**：提供热播有声书、悬疑推理、历史评书、名著科幻四个频道与最多 5 本书架断点持久化，支持 64K/32K 自动回退、免费章节连播与睡前定时。
+- **Podcasts**: Supports Top Podcasts, Today's Topic, Business News, Stories & Culture, Comedy & Storytelling, and resume playback ("Continue · Last Episode"), with an 18-bar real-time PCM level meter, volume overlay, Xiaozhi voice playback, and sleep timer.
+- **Audiobooks**: Provides four channels (Popular Audiobooks, Mystery & Suspense, History & Storytelling, Classics & Sci-Fi) and persistent resume state for a bookshelf of up to 5 books, with 64K/32K automatic fallback, continuous free-chapter playback, and sleep timer.
 
-### 第 5 套主题「曜石工坊」
+### 5th Theme: Obsidian Studio
 
-- 保留原有 4 套主题（经典绿、旅行仪器、像素白、霓虹黑），新增深色多彩主题「曜石工坊」（`UI_THEME_STUDIO`）：石墨炭黑分层圆角卡片搭配信号橙、天空蓝、紫罗兰与翡翠绿识别色体系，覆盖首页、应用抽屉、设置、媒体播放器及小智界面。
+- Alongside the existing 4 themes (Classic Green, Travel Instrument, Pixel White, Neon Black), adds a dark colorful theme **Obsidian Studio** (`UI_THEME_STUDIO`): layered graphite rounded cards paired with signal orange, sky blue, violet, and emerald accents across the home screen, app drawer, settings, media players, and Xiaozhi UI.
 
-### 首页真彩原图人像与手机设置页升级
+### True-Color Home Portraits & Phone Settings Upgrade
 
-- 融合 PR #4 并重构配网/人像设置页（`http://192.168.4.1`）：
-  - **真彩原图（`PT37`）**：默认「原图」风格升级为 16 位真彩 RGB565 格式，跳过平滑模糊与 15 色量化分层，支持颜色保留度（默认 100%）与纯色背景抠除。
-  - **5 套主题人像与质感效果**：主题人像调色板直接由固件主题枚举派生；选中单色主题时支持「点阵」「平涂」「平涂＋点阵」三种质感，并完全兼容旧版 `PT35`/`PT36` 人像文件。
-  - **手机端交互优化**：裁剪框与「设备实效」预览并排紧凑布局，采用 GPU 硬件加速平移缩放与双指捏合，消除手机缩放卡顿。
+- Integrates PR #4 and revamps the provisioning/portrait settings page (`http://192.168.4.1`):
+  - **True-Color Original (`PT37`)**: The default "Original" style is upgraded to 16-bit true-color RGB565, skipping smoothing blur and 15-color quantization, with color retention (default 100%) and solid-color background removal.
+  - **5 Theme Portraits & Texture Effects**: Theme portrait palettes are derived directly from firmware theme enums; monochrome themes support "Dot Matrix", "Flat", and "Flat + Dot Matrix" textures, with full backward compatibility for legacy `PT35`/`PT36` portrait files.
+  - **Phone UX Improvements**: Compact side-by-side crop frame and "Device Preview" layout, with GPU-accelerated pan/zoom and pinch-to-zoom to eliminate lag on phones.
 
-### 小智 AI 语音控制与播报体验
+### Xiaozhi AI Voice Control & Playback
 
-- MCP 设备控制工具扩展至 25 项：新增语音修改首页姓名/签名、切换主题/熄屏时长/按键音、查询电量/城市天气/书架，以及播客与听书点播/定时停播。
-- 扩大音频播放环形缓冲、提升解码任务优先级，并在活跃对话期间临时切换高性能 Wi-Fi，减少回复中途卡顿；未开始对话前居中显示操作提示。
+- Expanded MCP device control tools to 25: added voice control for editing home name/signature, switching theme/screen-off timeout/key tones, checking battery/city weather/bookshelf, and playing Podcasts/Audiobooks with sleep timers.
+- Enlarged the audio playback ring buffer, raised decoder task priority, and temporarily switched Wi-Fi to high-performance mode during active conversations to reduce mid-reply stutter; shows centered operation hints before a conversation starts.
 
-### 性能、跨平台构建与其它改进
+### Performance, Cross-Platform Builds & Other Improvements
 
-- 俄罗斯方块单对象按条带自绘、首页点阵时钟/像素图形按条带裁剪、`bsp_lvgl_unlock()` 即时唤醒显示任务，并增大 `input_disp` 任务栈，显著提升界面切换与重绘响应。
-- 关闭低电量提示音（保留低电量屏幕提示与调暗），随身语音支持电脑端长按热键开麦。
-- 合并 PR #3：新增 macOS / Linux / Windows 跨平台编译说明与 [安全刷机指南（中文）](safe-flashing.zh_CN.md) / [Safe Flashing Guide (EN)](safe-flashing.en.md)。
+- Single-object band-rendered Tetris, band-clipped home dot-matrix clock and pixel graphics, immediate display-task wake from `bsp_lvgl_unlock()`, and a larger `input_disp` task stack significantly improve switching and redraw responsiveness.
+- Disabled low-battery beep tones (screen warning and dimming remain); Pocket Voice supports PC hold-to-talk hotkey.
+- Merged PR #3: added macOS / Linux / Windows cross-platform build instructions, [Safe Flashing Guide (ZH)](safe-flashing.zh_CN.md), and [Safe Flashing Guide (EN)](safe-flashing.en.md).
 
-## 包内文件与烧录
+## Package Files and Flashing
 
-- `FoloToy-AI-Passport-v0.2.0-rc.62-app.bin`：相同分区布局的现有 Passport OS 升级，偏移 **0x10000**。先备份，只写应用镜像，不勾选整片擦除，保留 Wi-Fi、个人资料、头像与随身名片。
-- `FoloToy-AI-Passport-v0.2.0-rc.62-full.bin`：全新安装，偏移 **0x0**。选择 ESP32-C3、8 MB Flash、DIO、80 MHz。需要彻底清空时先备份，再整片擦除并烧录；Wi-Fi、身份、名片、设置和其他本地数据会被清除。
-- `Passport-OS-v0.2.0-rc.62-source.zip`：对应源码快照，包含构建期修复脚本及第三方许可。
-- `SHA256.txt`、`manifest.json`、`verification.json`：文件校验值、镜像信息和验证范围。
+- `FoloToy-AI-Passport-v0.2.0-rc.62-app.bin`: Upgrade an existing Passport OS install with the same partition layout at offset **0x10000**. Back up first, flash only the app image, and do not select full chip erase to preserve Wi-Fi, profile, avatar, and contact card.
+- `FoloToy-AI-Passport-v0.2.0-rc.62-full.bin`: Clean install at offset **0x0**. Select ESP32-C3, 8 MB Flash, DIO, 80 MHz. When wiping completely, back up first, then erase flash and write; Wi-Fi, identity, contact card, settings, and other local data will be cleared.
+- `Passport-OS-v0.2.0-rc.62-source.zip`: Matching source snapshot, including build-time patch scripts and third-party licenses.
+- `SHA256.txt`, `manifest.json`, `verification.json`: File checksums, image metadata, and verification scope.
 
-升级至本版后，若此前保存过旧版 15 色头像，可在设备「设置 → 手机设置」重新选图保存一次，即可在「原图」模式下切换为真彩 `PT37` 头像。
+After upgrading to this version, if you previously saved a legacy 15-color avatar, re-select and save the image once in "Settings → Phone Settings" to switch "Original" mode to a true-color `PT37` avatar.
 
-## 验证范围
+## Verification Scope
 
-- 完整主机回归测试（含 JS 手机页面与像素管线、`PT35`/`PT36`/`PT37` 存储与生命周期、25 项 MCP 设备工具、5 套主题字形与图标、音频生命周期等）、仓库静态检查、发布配置构建、固件布局与 SRAM 预算检查全部通过。
-- 版本号升至 `0.2.0-rc.62` 之前同一运行代码的 `rc.61` 演进构建（提交 `a347d33`）已在 COM3 完成 8 MiB 全片备份、`0x10000` 保留数据升级烧录与回读逐字节校验，非应用区完全保留，实机启动、配网热点与堆检查均通过。
-- 版本号更新为 `0.2.0-rc.62` 后的二进制未再次单独烧录实机；真彩 `PT37` 手机实传画面观感、小智真人语音播报、外放试听及长续航/电流功耗仍待人工实机验收。
+- Full host regression tests (including JS phone page and pixel pipeline, `PT35`/`PT36`/`PT37` storage and lifecycle, 25 MCP device tools, 5-theme glyphs and icons, audio lifecycle, etc.), repo static checks, release-config build, firmware layout, and SRAM budget checks all passed.
+- An `rc.61` evolution build of the same runtime code prior to bumping the version to `0.2.0-rc.62` (commit `a347d33`) completed an 8 MiB full backup on COM3, data-preserving upgrade at `0x10000`, and byte-for-byte readback verification; non-app regions were fully preserved, and boot, provisioning hotspot, and heap checks passed.
+- The binary rebuilt with version `0.2.0-rc.62` was not separately re-flashed to hardware; real-phone `PT37` portrait visuals, live Xiaozhi voice replies, speaker listening, and long-term battery/current draw remain for manual hardware acceptance.
 
-公开固件从发布配置构建，不含设备备份、个人网络配置、身份、名片或私密日志。
+Public firmware is built from the release configuration and contains no device backups, personal network configs, identity, contact card, or private logs.

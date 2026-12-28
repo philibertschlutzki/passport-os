@@ -1,28 +1,28 @@
-# Passport OS v0.2.0-rc.60 · 天气自动更新修复
+# Passport OS v0.2.0-rc.60 · Weather Auto-Update Fix
 
-2026-11-14，社区发布用本地固件包；尚未上传或公开发布。
+2026-11-14, local firmware package for community release; not yet uploaded or publicly released.
 
-## 更新内容
+## What's Changed
 
-修复部分网络下首页天气一直显示“更新”或没有天气内容的问题。底层异步连接在首次等待超时后未重新设置监听 socket，导致慢连接即使随后建立也不能继续。现在每次轮询重新设置监听，保留原有请求截止时间和退出取消机制。
+Fixed an issue where home-screen weather could stay stuck on "Updating" or show no weather data on some networks. After the initial async connection wait timed out, the underlying socket was not re-armed for monitoring, so slow connections could not proceed even once established. Each poll now re-arms socket monitoring while preserving the original request deadline and exit cancellation logic.
 
-天气更新规则不变：已设置城市、已连接 Wi-Fi 且首页亮屏时，首次约 15 秒后请求天气；天气每 15 分钟刷新，失败后 2 分钟重试，空气质量每 30 分钟刷新。熄屏或离开首页期间暂停，回到首页后补充到期更新。
+Weather refresh rules are unchanged: with a city set, Wi-Fi connected, and the home screen awake, the first request runs after ~15 s; weather refreshes every 15 minutes (retrying after 2 minutes on failure), and air quality refreshes every 30 minutes. Updates pause while the screen is off or away from home, and due updates run upon returning home.
 
-## 包内文件与烧录
+## Package Files and Flashing
 
-- `FoloToy-AI-Passport-v0.2.0-rc.60-app.bin`：相同分区布局的现有 Passport OS 升级，偏移 **0x10000**。先备份，只写应用镜像，不勾选整片擦除，保留配置和资料。
-- `FoloToy-AI-Passport-v0.2.0-rc.60-full.bin`：全新安装，偏移 **0x0**。选择 ESP32-C3、8 MB Flash、DIO、80 MHz。需要彻底清空时先备份，再整片擦除并烧录；Wi-Fi、身份、名片、设置和其他本地数据会被清除。
-- `Passport-OS-v0.2.0-rc.60-source.zip`：对应源码快照，包含构建期修复脚本及第三方许可。
-- `SHA256.txt`、`manifest.json`、`verification.json`：文件校验值、镜像信息和验证范围。
+- `FoloToy-AI-Passport-v0.2.0-rc.60-app.bin`: Upgrade an existing Passport OS install with the same partition layout at offset **0x10000**. Back up first, flash only the app image, and do not select full chip erase to preserve config and data.
+- `FoloToy-AI-Passport-v0.2.0-rc.60-full.bin`: Clean install at offset **0x0**. Select ESP32-C3, 8 MB Flash, DIO, 80 MHz. When wiping completely, back up first, then erase flash and write; Wi-Fi, identity, contact card, settings, and other local data will be cleared.
+- `Passport-OS-v0.2.0-rc.60-source.zip`: Matching source snapshot, including build-time patch scripts and third-party licenses.
+- `SHA256.txt`, `manifest.json`, `verification.json`: File checksums, image metadata, and verification scope.
 
-首次安装后按屏幕提示连接 `Passport-WiFi-XXXX` 热点，打开 `http://192.168.4.1`，配置 Wi-Fi 并选择城市，然后回到首页保持亮屏等待天气更新。
+After first install, follow the screen prompt to connect to `Passport-WiFi-XXXX`, open `http://192.168.4.1`, configure Wi-Fi and select a city, then return to the home screen and keep it awake until weather updates.
 
-## 验证范围
+## Verification Scope
 
-- 修复代码通过完整主机回归、发布配置构建、固件布局与 SRAM 检查。
-- 同一天气修复代码此前以 rc.59 版本标识完成实机保留数据升级：天气和 PM2.5 自动请求成功，首页截图显示正常，堆完整性检查通过。
-- 同一修复代码完成整片擦除、完整烧录及 8 MiB 逐字节读回验证；用户随后确认重新配网后天气自动更新成功。
-- 本包将版本标识升级为 rc.60 并重新构建；rc.60 二进制未再次烧入设备。验证详情见 `verification.json`。
-- 未单独等待完整 15 分钟周期，未验收所有弱网、断网恢复情形；不包含新的电流、续航或长期可靠性结论。
+- The fix passed full host regression, release-config build, firmware layout, and SRAM checks.
+- The same weather fix code was previously flashed to hardware as a data-preserving upgrade labeled rc.59: automatic weather and PM2.5 requests succeeded, home screenshot looked normal, and heap integrity checks passed.
+- The same fix code underwent full-chip erase, full write, and byte-for-byte 8 MiB readback verification; the user subsequently confirmed weather auto-updated after re-provisioning.
+- This package bumps the version string to rc.60 and rebuilds; the rc.60 binary was not separately re-flashed to hardware. See `verification.json` for details.
+- A full 15-minute refresh cycle was not waited out, and not all weak-network or disconnect/recovery cases were tested; no new power, battery life, or long-term reliability claims are made.
 
-公开固件从发布配置构建，不含设备备份、个人网络配置、身份、名片或私密日志。升级包不会自动发布，上传操作由维护者完成。
+Public firmware is built from the release configuration and contains no device backups, personal network configs, identity, contact card, or private logs. Packages are not auto-published; upload is performed by the maintainer.

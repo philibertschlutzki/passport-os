@@ -1,61 +1,61 @@
-# Passport OS v0.2.0-rc.74 · 升级后自动找回资料、Muse 恢复连接与一批体验修正
+# Passport OS v0.2.0-rc.74 · Auto Profile Recovery After Upgrade, Muse Connection Fix & UX Polish
 
-本版重点：用完整镜像升级（包括官网网页刷机）之后，名字、签名、头像、名片、已存 Wi-Fi 和 Muse 配对会自动恢复，不用再重新设置；修复 Muse 因内存不足连不上的问题；并修正一批按键、提示和页面细节。本说明涵盖 rc.73 之后的全部改动。
+Highlights of this release: after upgrading with a full image (including official web flashers), your name, signature, avatar, contact card, saved Wi-Fi, and Muse pairing are automatically restored without reconfiguring; fixed Muse failing to connect due to low memory; and polished several button, prompt, and page details. These notes cover all changes since rc.73.
 
-## 升级不再丢资料
+## No More Lost Data on Upgrade
 
-- **用完整镜像升级后自动找回资料。** 名字、签名、城市、头像、名片相册、已存的 Wi-Fi 和 Muse 配对，会在设备里另存一份；完整镜像（`*-full.bin`，官网网页刷机使用的就是它）会清空设置区，下次开机设备会自动把这份资料写回，头像和名片照片原本就保留在设备里，会直接显示。
-- **从本版开始生效。** 需要先在 rc.74 或更新的版本里设置过一次资料（升级后已有的资料会在开机约 20 秒后自动备份），之后的升级才会自动找回。从 rc.73 及更早版本用完整镜像升级到本版，这一次仍需重新设置。
-- 只在设置区刚被清空的那次开机恢复，且只补回空着的部分；刷机后已重新设置的内容不会被覆盖，平时自己删除的 Wi-Fi、解除的 Muse 配对也不会被“恢复”回来。
-- 刷机前先“擦除整片 Flash”会连资料一起清空，这种情况无法找回。只保留数据升级（`*-app.bin` 写入 `0x10000`，或 Studio「固件升级」页）则一直都会完整保留所有设置。
+- **Automatic recovery after full-image upgrades.** Name, signature, city, avatar, contact card album, saved Wi-Fi, and Muse pairing are backed up to a second copy on the device. Full images (`*-full.bin`, used by the official web flasher) clear the settings partition, and on the next boot the device automatically restores that copy; avatar and contact card photos remain on the device and appear immediately.
+- **Takes effect starting with this version.** You must configure data at least once on rc.74 or newer (existing data after upgrade is auto-backed up ~20 s after boot) for subsequent upgrades to recover automatically. Upgrading from rc.73 or earlier with a full image still requires setting up once this time.
+- Restores only on the first boot after settings are wiped, and only fills in empty fields; anything reconfigured after flashing is never overwritten, and Wi-Fi networks or Muse pairings you manually delete are never "restored".
+- Choosing "Erase entire Flash" before flashing wipes the backup too and cannot be recovered. Data-preserving upgrades (`*-app.bin` at `0x10000`, or Studio's "Firmware Upgrade" page) always preserve all settings.
 
 ## Muse
 
-- **修复 Muse 连接后反复重连、提示内存不足。** rc.71 为 QQ 音乐加大了网络接收缓冲，Muse 预留的接收区放不下，现在改为连接成功后一次性分配；在内存较碎时进入 Muse，系统会先整理内存再打开。
-- 刚进入 Muse 时按住上键，提示「还在连接，请稍候」，不再显示红色错误；单次回复失败而连接仍在时，显示「这次没成功 · 按住上键重试」，按确定不会断开重连。
-- 按下键「停止等待」后，会提示「已停止，回复请到手机查看」。
+- **Fixed Muse repeatedly reconnecting and reporting out of memory.** rc.71 enlarged the network receive buffer for QQ Music, leaving no room for Muse's reserved receive area. It is now allocated once after connection succeeds; when entering Muse with fragmented memory, the system cleans up memory first.
+- Holding Up right after entering Muse now shows "Still connecting, please wait" instead of a red error. When a single reply fails while the connection is still alive, it shows "Didn't succeed · Hold Up to retry", and pressing confirm will not disconnect and reconnect.
+- Pressing Down to "Stop waiting" now shows "Stopped; check your phone for the reply".
 
-## 小智
+## Xiaozhi
 
-- 聆听和思考时屏幕保持常亮，回复时每句字幕重新计时，对话中不再突然熄屏。
-- 「正在思考」时按确定可以立即停止；提示由「确定打断」改为「确定停止」，与实际效果一致。
-- 断网时按下确定、之后很久才连上，不会再自动打开麦克风开始聆听（请求 30 秒后作废）。
+- Keeps the screen awake while listening and thinking, and resets the timeout on each subtitle sentence during replies so the screen no longer turns off mid-conversation.
+- Pressing confirm while "Thinking" stops immediately; prompt changed from "Confirm to interrupt" to "Confirm to stop" to match actual behavior.
+- Pressing confirm while offline and only connecting much later no longer automatically opens the mic to listen (requests expire after 30 s).
 
-## 音乐、电台、播客与听书
+## Music, Radio, Podcasts & Audiobooks
 
-- 修复 QQ 音乐扫码登录页二维码遮挡下方提示文字。
-- QQ 音乐：在歌曲列表里长按上键回到播放页；再选正在播放的歌会直接回到播放页，不再从头播放；未登录或登录过期时提示「确定扫码登录」并直接进入扫码，不再反复重试失败；未登录时「我喜欢 / 我的歌单 / 猜你喜欢」会标注「· 登录」。正在播放时，QQ 与网易云的列表页底部提示「长按上回播放」。
-- 电台：开机按上次收听的电台名恢复（之前可能显示成另一个台）；查找本地电台时显示「正在查找本地电台」而不是「已暂停」，此时不会误换台覆盖记住的电台。
-- 播客、听书：在一页最后一条按下键自动翻到下一页，在第一条按上键翻回上一页；播客显示「第几 / 共几页」。
-- 听书：在书架上长按上键需要再长按一次才会移出（会同时删除收听进度），避免和音量键混淆误删。
+- Fixed the QR code overlapping the hint text below on the QQ Music login screen.
+- QQ Music: hold Up in a song list to return to the Now Playing screen; selecting the currently playing song jumps straight back to Now Playing instead of restarting from 0:00; when logged out or expired, shows "Confirm to scan login" and enters QR login directly instead of retrying in vain; marks "Liked / My Playlists / Made For You" with "· Login" when signed out. While playing, both QQ and NetEase list views show "Hold Up for player" at the bottom.
+- Radio: resumes by the last listened station name at boot (previously could show a different station); shows "Finding local stations" instead of "Paused" during local lookup and avoids overwriting the saved station by accident.
+- Podcasts & Audiobooks: pressing Down on the last item of a page advances to the next page; pressing Up on the first item returns to the previous page; Podcasts shows "Page X / Y".
+- Audiobooks: removing an item from the bookshelf with long-press Up now requires a second long-press (since it also deletes listening progress), preventing accidental deletion when confusing it with volume.
 
-## 提醒
+## Reminders
 
-- 响铃时间由 30 秒延长到 60 秒；按上键静音后提示变为「已静音」，静音过的单次提醒到时记为「已完成」而不是「已错过」。
-- 存满 20 条时自动替换最早的一条已完成提醒，小智新建提醒不再失败；列表顺序改为待提醒、已错过、已完成。
-- 响铃弹窗遮住了底部与之矛盾的操作提示。
+- Ring duration extended from 30 s to 60 s; muting with Up changes the prompt to "Muted", and a muted one-time reminder is recorded as "Done" instead of "Missed".
+- When the 20-reminder limit is full, the oldest completed reminder is replaced automatically so Xiaozhi can still create new reminders; list order changed to Pending, Missed, Done.
+- The ringing popup no longer obscures conflicting bottom action hints.
 
-## 系统与设置
+## System & Settings
 
-- 设置 → 无线网络：长按确定逐级返回（键盘、已存网络 → 网络列表 → 设置），不会再直接退出设置、丢掉正在输入的密码；音量编辑与「恢复默认」确认时长按确定先退出编辑。
-- 返回应用列表时停在刚才使用的应用上。
-- 为整理内存而自动重启时只显示开机画面首帧，不再播放完整开机动画，打开应用更快。
-- 没有保存 Wi-Fi 时，手机配网页只在前 5 分钟保持亮屏，放着不管不会一直亮到没电。
-- 低电量提示文字缩短，不再折行；电量很低或上次因电压不足重启时开机不播开机音，避免开机音拉低电压后反复重启、一直响；低电量提醒在重启后不再重复弹出。
+- Settings → Wi-Fi: long-press Confirm backs out step by step (keyboard, saved networks → network list → Settings) instead of exiting Settings outright and discarding a password being typed; volume editing and Reset Defaults confirmation also exit edit mode first on long-press Confirm.
+- Returning to the app list keeps focus on the app you just used.
+- Automatic reboots triggered to defragment memory show only the first frame of the boot logo instead of the full boot animation, opening apps faster.
+- When no Wi-Fi is saved, the phone provisioning page keeps the screen awake only for the first 5 minutes so an unattended device doesn't drain the battery.
+- Shortened low-battery warning text so it doesn't wrap; skips the boot chime when battery is very low or after a brownout reset to avoid voltage sag reboot loops; low-battery alerts don't pop up again right after reboot.
 
-## 电脑伴侣 Studio
+## AI Passport Studio
 
-- 完整镜像烧录的确认框如实提示这次是否会先整片备份；关闭自动备份时明确警告资料无法恢复。
-- 写入固件过程中不能再点「取消」（中断写入会导致设备无法启动）；备份阶段仍可取消。
+- The full-image flash confirmation dialog honestly states whether a full backup will run first; turning off auto-backup shows an explicit warning that data cannot be recovered.
+- Disabled the "Cancel" button while firmware is being written (interrupting a write can brick the device); cancellation remains available during backup.
 
-## 已知限制
+## Known Limitations
 
-- 资料自动找回只覆盖名字、签名、城市、头像、名片、Wi-Fi 与 Muse 配对；提醒、清单、音乐登录、设置项等完整镜像升级后仍需重新设置。备份中的 Wi-Fi 密码与 Muse 令牌与设置区一样以明文保存在设备上。
-- 本版的按键、提示与页面修正已在主机测试与构建中验证，真人语音、续航与电流尚未在现场实测。
-- 尚未处理：外网中断（Wi-Fi 仍连接）时播客、听书需按键恢复且可能降为 32K 音质；电台在外网中断时会自动换台；Wi-Fi 能连上但路由器不分配地址时设备会一直停在连接中。
+- Automatic profile recovery covers name, signature, city, avatar, contact card, Wi-Fi, and Muse pairing only; reminders, lists, music logins, and other settings still need to be reconfigured after a full-image upgrade. Wi-Fi passwords and Muse tokens in the backup are stored in plaintext on the device, just like the settings partition.
+- Button, prompt, and page fixes in this release were verified in host tests and builds; live voice, battery life, and current draw have not been field-tested yet.
+- Not yet handled: when internet drops while Wi-Fi remains connected, Podcasts and Audiobooks require a button press to resume and may drop to 32K quality; Radio auto-switches stations on internet loss; if Wi-Fi associates but the router never assigns an IP, the device stays on Connecting.
 
-## 安装与校验
+## Installation and Verification
 
-目标设备为 8 MiB Flash 的 ESP32-C3，应用分区为 4 MiB。已有 Passport OS 设备推荐使用包内的 `FoloToy-AI-Passport-v0.2.0-rc.74-app.bin`，写入地址为 `0x10000`，所有设置、登录和文件都会保留。完整初始化镜像名称以 `-full.bin` 结尾，写入 `0x0`，供首次安装或整机恢复使用；从本版起，用它升级后名字、签名、头像、名片、Wi-Fi 与 Muse 配对会自动找回。操作步骤见源码中的 `docs/safe-flashing.zh_CN.md`，也可以使用 Studio 的「固件升级」页。
+Target hardware is ESP32-C3 with 8 MiB Flash and a 4 MiB app partition. Existing Passport OS devices are recommended to use `FoloToy-AI-Passport-v0.2.0-rc.74-app.bin` written at `0x10000` to keep all settings, logins, and files. The full initialization image ends in `-full.bin` and writes to `0x0` for first-time installs or full recovery; starting with this release, upgrading with it automatically restores name, signature, avatar, contact card, Wi-Fi, and Muse pairing. See `docs/safe-flashing.zh_CN.md` in the source archive, or use Studio's "Firmware Upgrade" page.
 
-包内 `verification.json` 记录本次验证范围，`manifest.json` 记录固件大小、应用分区余量及源码快照信息，`SHA256.txt` 可用于核对文件。
+`verification.json` records the verification scope, `manifest.json` records firmware size, app partition headroom, and source snapshot info, and `SHA256.txt` can be used to verify files.

@@ -1,83 +1,83 @@
-# Passport OS v0.2.0-rc.63 · 电脑伴侣 Studio、无线麦克风、配对认证与稳定性加固
+# Passport OS v0.2.0-rc.63 · AI Passport Studio Companion, Wireless Mic, Pairing Auth & Stability Hardening
 
-2026-12-07，社区发布用本地固件包；在 `v0.2.0-rc.62` 基础上新增 Windows 电脑伴侣「AI Passport Studio」，并完成发布前安全、流媒体稳定性与内存加固。
+2026-12-07, local firmware package for community release; builds on `v0.2.0-rc.62` by introducing the Windows companion app "AI Passport Studio" and completing pre-release security, streaming stability, and memory hardening.
 
-## 更新内容
+## What's Changed
 
-### 电脑伴侣 AI Passport Studio（Windows，首次随固件发布）
+### AI Passport Studio Companion (Windows, first release bundled with firmware)
 
-- **用电脑操控设备**：总览页显示电量、信号、当前应用和小智状态；可切换设备应用、一键开始或结束小智对话、调整音量/亮度/主题、管理 14 个可选应用的开关，并支持设备画面镜像。
-- **无线麦克风**：设备可作为电脑的虚拟麦克风（需安装 VB-CABLE），电脑端按住热键即开麦；电脑端带去直流、丢包补位、自适应抖动缓冲与人声 AGC。
-- **清单、提醒、番茄钟、名片与头像**：在电脑上查看和编辑，与设备双向同步。
-- **电量与信号趋势**：6 小时 / 24 小时 / 7 天曲线，低电量托盘提醒。
-- **3D 桌面宠物**：猫咪（三花 / 暖橘 / 蓝白 / 布偶）、柴犬、奶蛙、小智 4 个角色共 16 套外观；会跟着说话对口型、打字时敲键盘、输密码时捂眼；每敲 300 下键盘攒一份零食，可在右键菜单喂食。全局快捷键 `Ctrl+Alt+P` 或托盘菜单随时显示 / 隐藏，全屏游戏和视频时自动躲开并暂停键盘监听。
+- **Control the device from PC**: Overview shows battery, signal, current app, and Xiaozhi state; switch apps, start/stop a Xiaozhi turn with one click, adjust volume/brightness/theme, toggle 14 optional apps, and mirror the device screen.
+- **Wireless microphone**: Use the device as a virtual PC microphone (requires VB-CABLE) with hold-to-talk hotkey on PC; includes DC removal, packet-loss concealment, adaptive jitter buffering, and voice AGC on PC.
+- **Lists, reminders, Pomodoro, contact card & avatar**: View and edit on PC with two-way sync to the device.
+- **Battery & signal trends**: 6-hour / 24-hour / 7-day charts with low-battery tray alerts.
+- **3D desktop pets**: 4 characters across 16 skins — cat (calico / orange / blue-white / ragdoll), Shiba Inu, milk frog, and Xiaozhi; lip-syncs when speaking, types while you type, covers eyes on password fields; earns a treat every 300 keystrokes for feeding via the tray/context menu. Toggle anytime with `Ctrl+Alt+P` or the tray menu; auto-hides and pauses keyboard monitoring during fullscreen games and videos.
 
-### 配对认证
+### Pairing Authentication
 
-- 电脑与设备首次连接需要在设备屏幕上确认 6 位配对码（X25519 + HMAC-SHA256），之后所有控制请求都带签名和防重放计数；未配对的电脑只能发现设备，不能开麦、截屏或修改设置。设备最多记住 3 台电脑，「设置 → 恢复默认」会清除全部配对。
-- 随身语音的 UDP 33333 通道也改为配对后协商的短期密钥校验。
+- First-time pairing between PC and device requires confirming a 6-digit pairing code on the device screen (X25519 + HMAC-SHA256). Afterward, all control requests carry a signature and anti-replay counter; unpaired PCs can only discover the device and cannot open the mic, capture screenshots, or change settings. The device remembers up to 3 PCs; "Settings → Reset Defaults" clears all pairings.
+- Pocket Voice UDP 33333 now also uses a short-lived key negotiated after pairing for verification.
 
-### 设备功能
+### Device Features
 
-- 设备应用开关：可在 Studio 或用小智语音隐藏不常用的应用，设置与配网始终可用。隐藏「提醒」只会去掉抽屉卡片，到点的提醒仍会正常响铃。
-- 小智：电脑端一键单轮对话；语音可启用 / 禁用应用；电台工具支持只说台名（例如「播放中国之声」）。
-- 随身语音上键支持「按住说话」与「点按切换」两种方式。
-- 番茄钟音量与提醒音量可分别设置。
-- 手机设置复用已保存的 Wi-Fi，听书 / 播客翻页失败给出方向键提示。
+- App visibility toggles: hide unused apps via Studio or Xiaozhi voice; Settings and provisioning remain available. Hiding "Reminders" only removes the drawer card—due reminders still ring normally.
+- Xiaozhi: one-click single-turn conversation from PC; voice can enable/disable apps; Radio tool accepts station names alone (e.g., "Play China National Radio").
+- Pocket Voice up key supports both "hold to talk" and "tap to toggle" modes.
+- Pomodoro volume and reminder volume can be configured separately.
+- Phone settings reuse saved Wi-Fi; Audiobook/Podcast paging failures show directional-key hints.
 
-### 收音机与媒体
+### Radio & Media
 
-- 修复中国之声等央广 HLS 与蜻蜓 FM 电台频繁卡顿、反复「缓冲中」的问题：压缩缓冲按解码器区分扩展堆门槛（`TS` ≥ 64 KiB、`AAC/MP3` ≥ 32 KiB 且最大块 ≥ 12 KiB），在内存充足时扩展到 24 KiB；HLS 直播攒到 3/4 再起播，解码器遇到暂时无进展时重试而不是丢数据；开启 lwIP TCP SACK 与 12 个 Wi-Fi 动态 RX 缓冲。
-- 蜻蜓 FM 电台从长连接 MP3 自动改用官方 64 kbps HLS 分片地址，并在分片停顿（1 秒）或非取消断流时以 `HTTP 206` Range 断点续传、首连超时缩至 1.5 秒快速重试；仅在收到 `404/403/410` 等永久错误时同会话立即回退 MP3，不因偶发超时永久降级。
-- 换台更快：之前切换时要等旧连接的读取超时（最长 6 秒），现在旧连接在 0.5 秒内停止（实测 2–6 ms），按键后几乎立即连接新电台。
-- 播客与听书每日更新：所有非精确搜索频道按北京时间日期自动轮换起始页（1–12 页循环，未对时前或遇空页自动回退第 1 页，保留长按上键与重进频道继续翻页）；播客「今日主题」由 4 词扩充为 8 词（访谈/科技/故事/商业/电影/历史/科学/读书），并新增央广收音机目录。
+- Fixed frequent stalling and repeated "Buffering" on CNR HLS and Qingting FM stations: per-decoder heap thresholds for expanding the compressed buffer (`TS` ≥ 64 KiB, `AAC/MP3` ≥ 32 KiB with largest block ≥ 12 KiB) up to 24 KiB when memory allows; HLS live playback fills to 3/4 before starting, and the decoder retries on temporary lack of progress instead of dropping data; enabled lwIP TCP SACK and 12 dynamic Wi-Fi RX buffers.
+- Qingting FM stations automatically switch from long-lived MP3 to the official 64 kbps HLS segment URL, resuming with `HTTP 206` Range on segment stalls (1 s) or non-cancel disconnects and shrinking initial connect timeout to 1.5 s for quick retries; only permanent errors such as `404/403/410` immediately fall back to MP3 within the same session, avoiding permanent downgrade on transient timeouts.
+- Faster station switching: previously had to wait for the old connection's read timeout (up to 6 s); now the old connection stops within 0.5 s (measured 2–6 ms), connecting to the new station almost immediately after pressing the button.
+- Daily rotation for Podcasts & Audiobooks: all non-exact search channels rotate their starting page by Beijing date (cycling pages 1–12, falling back to page 1 before time sync or on empty pages, while keeping long-press-up and re-entry pagination); Podcast "Today's Topic" expands from 4 to 8 keywords (interview/tech/story/business/movie/history/science/reading), and a CNR radio catalog is added.
 
-### 发布前加固（本版）
+### Pre-Release Hardening
 
-- 修复：局域网内发送深度嵌套的 JSON 包可使设备栈溢出重启。现在配对通道在解析前限制嵌套深度，全部 JSON 解析的嵌套上限从 1000 降到 20 层。
-- 修复：隐藏「提醒」应用后所有提醒静音并被记为错过。
-- 修复：无线麦停止时若后台线程未及时退出，可能访问已释放的缓冲区。
-- 头像拉取在内存紧张（如正在播放）时直接拒绝，不再与联网抢占约 29 KB 连续内存。
-- 无线麦隐私角标在界面忙时会重试，保证开麦时一定显示、关麦后一定消失。
-- 电脑伴侣：Muse 代理只允许局域网设备连接 Muse 云端，不再是开放转发；伪造的局域网回包不能让电脑降级为明文或删除配对密钥；配置文件改为原子写入，损坏时自动备份；桌宠键盘钩子不再拖慢系统按键。
+- Fixed: deeply nested JSON packets on the LAN could overflow the device stack and reboot it. The pairing channel now enforces nesting depth before parsing, and the global JSON nesting limit is lowered from 1000 to 20 levels.
+- Fixed: hiding the Reminders app muted all reminders and marked them as missed.
+- Fixed: stopping the wireless mic could access a freed buffer if the background thread did not exit in time.
+- Avatar fetching is rejected immediately under memory pressure (e.g. during playback) instead of competing for ~29 KB of contiguous memory.
+- Wireless mic privacy badge retries when the UI is busy, guaranteeing it appears when the mic is open and disappears when closed.
+- Companion app: Muse proxy only allows LAN devices to reach Muse cloud instead of acting as an open relay; forged LAN responses cannot downgrade the PC to plaintext or delete pairing keys; config files are written atomically with automatic backup on corruption; desktop pet keyboard hook no longer slows down system typing.
 
-## 包内文件与烧录
+## Package Files and Flashing
 
-- `FoloToy-AI-Passport-v0.2.0-rc.63-app.bin`：相同分区布局的现有 Passport OS 升级，偏移 **0x10000**。先备份，只写应用镜像，不勾选整片擦除，保留 Wi-Fi、个人资料、头像与随身名片。
-- `FoloToy-AI-Passport-v0.2.0-rc.63-full.bin`：全新安装，偏移 **0x0**。选择 ESP32-C3、8 MB Flash、DIO、80 MHz。需要彻底清空时先备份，再整片擦除并烧录；Wi-Fi、身份、名片、设置和其他本地数据会被清除。
-- `Passport-OS-v0.2.0-rc.63-source.zip`：对应源码快照（含 `companion/` 电脑伴侣），包含构建期修复脚本及第三方许可。
-- `SHA256.txt`、`manifest.json`、`verification.json`：文件校验值、镜像信息和验证范围。
+- `FoloToy-AI-Passport-v0.2.0-rc.63-app.bin`: Upgrade an existing Passport OS install with the same partition layout at offset **0x10000**. Back up first, flash only the app image, and do not select full chip erase to preserve Wi-Fi, profile, avatar, and contact card.
+- `FoloToy-AI-Passport-v0.2.0-rc.63-full.bin`: Clean install at offset **0x0**. Select ESP32-C3, 8 MB Flash, DIO, 80 MHz. When wiping completely, back up first, then erase flash and write; Wi-Fi, identity, contact card, settings, and other local data will be cleared.
+- `Passport-OS-v0.2.0-rc.63-source.zip`: Matching source snapshot (including `companion/`), build-time patch scripts, and third-party licenses.
+- `SHA256.txt`, `manifest.json`, `verification.json`: File checksums, image metadata, and verification scope.
 
-## 安装电脑伴侣
+## Installing AI Passport Studio
 
-需要 Windows 10/11、Python 3.11 及以上、Microsoft Edge WebView2 运行时（Windows 11 自带）。无线麦克风功能另需安装 VB-CABLE 虚拟声卡。
+Requires Windows 10/11, Python 3.11+, and Microsoft Edge WebView2 runtime (bundled with Windows 11). Wireless mic additionally requires the VB-CABLE virtual audio driver.
 
-1. 解压源码包，在 `passport-os` 目录打开命令行：
+1. Extract the source archive and open a command prompt inside `passport-os`:
 
    ```bat
    python -m venv companion\.venv
    companion\.venv\Scripts\pip install -r companion\requirements.txt
    ```
 
-2. 双击 `companion\Start_Passport_Studio.bat` 启动；托盘会出现 AI Passport Studio 图标。
-3. 设备与电脑连接同一 Wi-Fi，在 Studio 总览页点击「配对」，输入设备屏幕上显示的 6 位码。
+2. Double-click `companion\Start_Passport_Studio.bat` to launch; the AI Passport Studio icon appears in the system tray.
+3. Connect the device and PC to the same Wi-Fi, click "Pair" in Studio's Overview page, and enter the 6-digit code shown on the device screen.
 
-## 已知限制
+## Known Limitations
 
-- 配对码交换没有使用 PAKE：若攻击者能在配对的 60 秒内对局域网实施主动中间人攻击，可离线穷举配对码。请在可信网络中完成配对；后续版本将改进协议。
-- 设备与电脑之间的通道只做认证不做加密，同一网络中仍可看到明文内容（例如提醒文字和麦克风音频）。
-- 应用分区剩余约 14.6 KB（14,912 B）。
-- 续航与功耗尚未用电流计实测；真人麦克风、实体按键和外放听感以用户实测为准。
+- Pairing code exchange does not use PAKE: an active LAN MITM attacker during the 60-second pairing window could brute-force the pairing code offline. Complete pairing on a trusted network; a future release will improve the protocol.
+- The device–PC channel is authenticated but not encrypted; plaintext content (such as reminder text and mic audio) is still visible on the same network.
+- Remaining app partition space is ~14.6 KB (14,912 B).
+- Battery life and power draw have not been measured with an ammeter; live mic, physical button feel, and speaker audio quality are subject to user testing.
 
-## 验证范围
+## Verification Scope
 
-- 主机回归（`tools/test-host.sh`）：PASS。
-- 电脑伴侣单元测试（`companion/tests/test_*.py`）：93/93 PASS。
-- 仓库静态与敏感词检查（`tools/check_repo.py --firmware-fork`）：PASS。
-- 发布配置构建（`build.sh release`，ESP-IDF 5.5.3）：应用镜像 `4,179,392 / 4,194,304 B`（剩余 `14,912 B`），合并镜像 `4,244,928 B`，SRAM 首块堆区域 `76,616 B`（门槛 ≥ `73,728 B`），发布默认配置与固件布局校验 PASS。
-- 实机保留数据升级验证（仅写 `0x10000` 应用分区，回读 SHA256 与构建产物一致）：
-  - 收音机长测（同日未改动播客目录前的收音机版本）：蜻蜓 FM HLS 连续播放 5 分钟跨息屏（`24,576 B` FIFO，`refills=0`，1 次 `HTTP 206` 续传与 2 次建连超时重试无缝恢复），切台至中国之声旧连接 `2 ms` 退出并播放 3 分钟（`refills=0`），切台至第三台旧连接 `6 ms` 退出并播放 1 分钟（`refills=1`）；全程 0 断流/解码错误，播放中最低堆 `19,828 B`，`heap_ok=1`。
-  - 最终 `v0.2.0-rc.63` 实机验证：SNTP 对时后打开播客热门首访即呈第 11 页（8 条），重进呈第 12 页（8 条）；打开听书热播首访即呈第 5 页（8 条）；返回首页 `free_heap=71,404 B`、`largest=40,960 B`、`minimum=54,136 B`、`heap_ok=1`、`failures=0`。
-- 待用户实机验收项：续航与电流计功耗测试、真人语音麦克风/外放听感、实体按键手感以及弱网/手机热点长时间连续播放稳定性。
+- Host regression (`tools/test-host.sh`): PASS.
+- Companion unit tests (`companion/tests/test_*.py`): 93/93 PASS.
+- Repo static and sensitive-term check (`tools/check_repo.py --firmware-fork`): PASS.
+- Release-config build (`build.sh release`, ESP-IDF 5.5.3): app image `4,179,392 / 4,194,304 B` (`14,912 B` remaining), merged image `4,244,928 B`, first SRAM heap region `76,616 B` (threshold ≥ `73,728 B`), release defaults and firmware layout checks PASS.
+- On-device data-preserving upgrade verification (only `0x10000` app partition written, readback SHA256 matched build artifact):
+  - Radio soak test (same-day radio build prior to the podcast catalog change): Qingting FM HLS played continuously for 5 minutes across screen-off (`24,576 B` FIFO, `refills=0`, 1 `HTTP 206` resume and 2 connect-timeout retries recovered seamlessly); switched to CNR Voice of China with old connection exiting in `2 ms` and played 3 minutes (`refills=0`); switched to a third station with old connection exiting in `6 ms` and played 1 minute (`refills=1`). Zero dropouts/decode errors throughout; minimum heap during playback `19,828 B`, `heap_ok=1`.
+  - Final `v0.2.0-rc.63` on-device check: after SNTP sync, opening Top Podcasts landed on page 11 (8 items), re-entering landed on page 12 (8 items); opening Popular Audiobooks landed on page 5 (8 items); returning home showed `free_heap=71,404 B`, `largest=40,960 B`, `minimum=54,136 B`, `heap_ok=1`, `failures=0`.
+- Remaining user acceptance items: battery life and ammeter power tests, live voice mic/speaker listening, physical button feel, and long-duration playback stability over weak networks or phone hotspots.
 
-公开固件从发布配置构建，不含设备备份、个人网络配置、身份、名片或私密日志。
+Public firmware is built from the release configuration and contains no device backups, personal network configs, identity, contact card, or private logs.

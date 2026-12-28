@@ -1,12 +1,12 @@
-# AI 维护入口
+# AI Maintenance Guide
 
-这是 Passport OS 的当前维护副本，整理于 2026-11-08。默认只读本文件与 `docs/CURRENT.md`，再按任务定位源码；需要构建/烧录时才读 `docs/MAINTENANCE.md`。
+This is the current maintenance copy of Passport OS, organized on 2026-11-08. By default, read only this file and `docs/CURRENT.md`, then locate source files as needed for the task. Only read `docs/MAINTENANCE.md` when building or flashing.
 
-- 用户认可当前版本，后续以小范围修正为主。不要主动扩功能、重构全项目或重新讨论历史方案。
-- 当前目录是后续修改位置；旧目录 `F:/WORK/AI硬件/passport-os` 保留为历史档案，不要两边同步修改。
-- 不要默认遍历或读取 `firmware/`、`managed_components/`、`build*/`、生成字库、大型测试 fixture 或旧目录的 docs、_diag、release。使用 rg 限定相关模块。
-- `main/`、`components/`、`bootloader_components/` 是完整当前源码；生成资源和第三方许可必须保留。
-- 保留其他未提交改动。默认升级保留配置、身份、名片和存储分区；用户明确要求全新安装/全清时，备份后可以整片擦除，遵循维护说明。
-- 功能测试不等于电流/续航验收；串口模拟按键不等于实体按键或真人麦克风验收。当前版未因这次整理而公开发布。
-- 修改后运行相关测试；交付固件时跑完整主机回归、ESP-IDF 构建和固件布局/SRAM检查。
-- 更新当前状态只编辑 `docs/CURRENT.md` 的必要条目，不再按每轮对话不断新增阶段文档。详细临时日志放忽略的 `output/`，无需让下一轮 AI 默认阅读。
+- The user is satisfied with the current version; future work should focus on small, targeted fixes. Do not proactively expand features, refactor the entire project, or revisit historical decisions.
+- This directory is the active location for changes; the old directory `F:/WORK/AI硬件/passport-os` is kept as a historical archive — do not sync changes between both.
+- Do not traverse or read `firmware/`, `managed_components/`, `build*/`, generated font files, large test fixtures, or the old directory's `docs`, `_diag`, or `release` by default. Use `rg` to scope searches to relevant modules.
+- `main/`, `components/`, and `bootloader_components/` contain the complete current source code; generated assets and third-party licenses must be preserved.
+- Preserve other uncommitted changes. By default, upgrades keep configuration, identity, contact cards, and storage partitions; when the user explicitly requests a fresh install or full wipe, a full-chip erase is allowed after backing up, following the maintenance guide.
+- Functional testing does not equal current draw or battery-life acceptance; serial-simulated button presses do not equal physical button or live microphone acceptance. The current version has not been publicly released as part of this reorganization.
+- Run relevant tests after making changes; when delivering firmware, run the full host regression suite, ESP-IDF build, and firmware layout/SRAM checks.
+- To update current status, edit only the necessary entries in `docs/CURRENT.md` — do not keep adding new milestone docs for every conversation. Put detailed temporary logs in the git-ignored `output/` directory; the next AI session does not need to read them by default.

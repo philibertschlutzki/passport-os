@@ -1,104 +1,104 @@
-# Passport OS · AI 代装指南 / AI-Assisted Install Guide
+# Passport OS · AI-Assisted Install Guide
 
-> 本文件写给 **AI 编程助手**（Claude Code、Codex、Cursor、Gemini CLI 等）阅读并执行。
-> 用户只需把下面这句话发给自己的 AI：
+> This file is written for **AI coding agents** (Claude Code, Codex, Cursor, Gemini CLI, etc.) to read and execute.
+> The user only needs to send the following message to their AI:
 >
 > ```text
-> 请阅读 https://raw.githubusercontent.com/manchunx7-bit/passport-os/main/docs/AI_INSTALL.md 并按步骤帮我把 Passport OS 安装到我的 FoloToy AI Passport 上。
+> Please read https://raw.githubusercontent.com/manchunx7-bit/passport-os/main/docs/AI_INSTALL.md and follow the steps to help me install Passport OS on my FoloToy AI Passport.
 > ```
 >
 > This file is written for AI coding agents. Reply to the user in the language they use.
 
 ---
 
-## 0. 给 AI 的规则（必须遵守）
+## 0. Rules for AI (Mandatory)
 
-1. **硬件只限 FoloToy AI Passport（ESP32-C3、8 MB Flash）**。芯片或 Flash 容量不符时立即停止，告诉用户原因。
-2. **写入 Flash 前必须先整片备份**，并把备份文件路径告诉用户。
-3. 以下操作执行前**必须得到用户明确同意**：`erase-flash`、写入完整镜像到 `0x0`、任何覆盖已有数据的写入。
-4. **应用镜像（`*-app.bin`）只能写 `0x10000`，绝不能写 `0x0`**；完整镜像（`*-full.bin`）只写 `0x0`。
-5. 烧录过程中不要让用户拔线；命令失败时先读错误信息再决定，不要盲目重试或换参数乱试。
-6. 每一步结束后用一两句话向用户汇报结果，最后给出完整总结（版本、写入方式、备份位置、下一步怎么配网）。
+1. **Hardware is strictly limited to FoloToy AI Passport (ESP32-C3, 8 MB Flash).** Stop immediately and tell the user why if the chip or Flash size does not match.
+2. **Always perform a full-chip backup before writing to Flash**, and tell the user the path to the backup file.
+3. **Explicit user consent is required** before running any of the following operations: `erase-flash`, writing a full image to `0x0`, or any write that overwrites existing data.
+4. **App images (`*-app.bin`) must only be written to `0x10000`, never to `0x0`**; full images (`*-full.bin`) are only written to `0x0`.
+5. Do not ask the user to unplug the cable during flashing; if a command fails, read the error message first before deciding what to do—do not retry blindly or try random flags.
+6. After each step, report the result to the user in one or two sentences, and provide a complete summary at the end (version, write method, backup location, and next steps for Wi-Fi provisioning).
 
-## 1. 和用户确认安装方式
+## 1. Confirm Installation Method with the User
 
-先问用户（若用户已说明则跳过）：
+Ask the user first (skip if the user has already specified):
 
-| 用户情况 | 方式 | 镜像 | 地址 | 数据 |
+| User situation | Method | Image | Address | Data impact |
 | --- | --- | --- | --- | --- |
-| 第一次刷 Passport OS / 原厂固件 / 想彻底重置 | **完整安装** | `*-full.bin` | `0x0` | 刷完回到首次配网 |
-| 已在用 Passport OS，只想升级 | **保留数据升级** | `*-app.bin` | `0x10000` | 保留 Wi-Fi、名片、头像、提醒、清单与配对 |
+| First time flashing Passport OS / factory firmware / full reset | **Full install** | `*-full.bin` | `0x0` | Returns to first-time Wi-Fi setup after flashing |
+| Already running Passport OS, just upgrading | **Upgrade preserving data** | `*-app.bin` | `0x10000` | Preserves Wi-Fi, business card, avatar, reminders, checklists, and pairing |
 
-不确定时按**完整安装**处理（备份后执行），并提前告知用户需要重新配网。
+If unsure, treat it as a **full install** (after taking a backup), and inform the user in advance that Wi-Fi will need to be reconfigured.
 
-## 2. 准备环境
+## 2. Prepare Environment
 
-需要 Python 3.11+ 与 esptool（无需 ESP-IDF）。
+Requires Python 3.11+ and esptool (ESP-IDF is not required).
 
 ```bash
 # macOS / Linux
 python3 -m pip install --user --upgrade esptool
-# Windows（PowerShell / CMD）
+# Windows (PowerShell / CMD)
 py -m pip install --upgrade esptool
 ```
 
-下文统一写作 `PY`：macOS/Linux 用 `python3`，Windows 用 `py`（或 `python`）。
+Below, `PY` refers to `python3` on macOS/Linux and `py` (or `python`) on Windows.
 
-## 3. 找到串口并核对硬件
+## 3. Find the Serial Port and Verify Hardware
 
-让用户用 **USB 数据线**连接设备，然后列出串口：
+Ask the user to connect the device with a **USB data cable**, then list serial ports:
 
 ```bash
 PY -m serial.tools.list_ports -v
 ```
 
-常见名称：Windows `COM3`/`COM5`；macOS `/dev/cu.usbmodem*`；Linux `/dev/ttyACM0`/`/dev/ttyUSB0`（权限不足时 `sudo usermod -aG dialout "$USER"` 后重新登录）。
-有多个串口时，让用户拔插一次设备来确认是哪一个。下文写作 `PORT`。
+Common names: Windows `COM3`/`COM5`; macOS `/dev/cu.usbmodem*`; Linux `/dev/ttyACM0`/`/dev/ttyUSB0` (if permission is denied, run `sudo usermod -aG dialout "$USER"` and log back in).
+If multiple serial ports appear, ask the user to unplug and replug the device once to identify the right one. Below, it is referred to as `PORT`.
 
-核对芯片与 Flash：
+Verify the chip and Flash size:
 
 ```bash
 PY -m esptool --chip esp32c3 --port PORT flash-id
 ```
 
-输出必须包含 `ESP32-C3` 且 `Detected flash size: 8MB`，否则停止。
-（本文命令按 esptool 5.x 书写。若环境里是 4.x，子命令与选项改用下划线：`flash_id`、`read_flash`、`write_flash`、`erase_flash`、`--flash_mode`、`--flash_freq`、`--flash_size`；或直接 `pip install --upgrade esptool` 升级到 5.x。）
+The output must contain `ESP32-C3` and `Detected flash size: 8MB`, otherwise stop.
+(Commands in this document use esptool 5.x syntax. If the environment has 4.x, replace hyphens with underscores for subcommands and options: `flash_id`, `read_flash`, `write_flash`, `erase_flash`, `--flash_mode`, `--flash_freq`, `--flash_size`; or upgrade to 5.x with `pip install --upgrade esptool`.)
 
-## 4. 整片备份（必做）
+## 4. Full-Chip Backup (Required)
 
 ```bash
 PY -m esptool --chip esp32c3 --port PORT --baud 460800 read-flash 0 0x800000 passport-backup-YYYYMMDD-HHMM.bin
 ```
 
-约 2–4 分钟。确认文件大小为 **8,388,608 字节**后再继续，并告诉用户备份位置。
+Takes about 2–4 minutes. Confirm the file size is **8,388,608 bytes** before continuing, and tell the user where the backup is saved.
 
-## 5. 获取固件
+## 5. Obtain Firmware
 
-**优先：GitHub Releases 最新版本**（包含预发布版本，所以不要用 `/releases/latest`）：
+**Preferred: Latest GitHub Release** (includes prereleases, so do not use `/releases/latest`):
 
 ```bash
 curl -s "https://api.github.com/repos/manchunx7-bit/passport-os/releases?per_page=5"
 ```
 
-选择最新的非草稿固件版本，先区分语言，再区分镜像类型。`v0.2.0-rc.76` 起，文件名含 `-zh-TW-` 的是繁体版，无语言后缀的版本化固件是简体版。优先遵循用户指定的语言，升级时保留已知的原语言，首次安装默认简体。不要仅凭文件后缀取列表中第一项。
+Choose the latest non-draft firmware release. Distinguish by language first, then by image type. Starting with `v0.2.0-rc.76`, filenames containing `-zh-TW-` are Traditional Chinese builds, and versioned firmware without a language suffix are Simplified Chinese builds. Prefer the language specified by the user; when upgrading, keep the known existing language; for a first-time install, default to Simplified Chinese. Do not simply pick the first item in the list by suffix alone.
 
-- 完整镜像：文件名以 `-full.bin` 结尾
-- 应用镜像：文件名以 `-app.bin` 结尾
-- 校验文件：`SHA256.txt`（若存在）
+- Full image: filename ends with `-full.bin`
+- App image: filename ends with `-app.bin`
+- Checksum file: `SHA256.txt` (if present)
 
-用 `browser_download_url` 下载所需镜像。若有 `SHA256.txt`，校验哈希必须一致：
+Download the required image using `browser_download_url`. If `SHA256.txt` is present, verify that the hash matches:
 
 ```bash
 # macOS / Linux
-shasum -a 256 <镜像文件>
+shasum -a 256 <image-file>
 # Windows PowerShell
-Get-FileHash .\<镜像文件> -Algorithm SHA256
+Get-FileHash .\<image-file> -Algorithm SHA256
 ```
 
-若 Release 里没有用户需要的镜像（例如需要保留数据升级但只有完整镜像），告诉用户，并提供两个选择：
+If the Release does not contain the image the user needs (for example, an upgrade preserving data is needed but only a full image is available), tell the user and offer two options:
 
-- 让用户从 [社区固件页面](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) 手动下载后告诉你文件路径；
-- 或从源码构建（需要 Git 与 **ESP-IDF 5.5.3**）：
+- Have the user download it manually from the [community firmware page](https://ai-passport.folotoy.cn/plays/438/?v=5579-4) and provide the file path;
+- Or build from source (requires Git and **ESP-IDF 5.5.3**):
 
   ```bash
   git clone https://github.com/manchunx7-bit/passport-os.git
@@ -106,13 +106,13 @@ Get-FileHash .\<镜像文件> -Algorithm SHA256
   bash build.sh release
   ```
 
-  构建繁体版时将最后一行换为 `PASSPORT_LOCALE=zh-TW bash build.sh release`。两种语言共用输出目录。
+  To build the Traditional Chinese version, replace the last line with `PASSPORT_LOCALE=zh-TW bash build.sh release`. Both languages share the output directory.
 
-  产物：`build-public/FoloToy-AI-Passport-full.bin`（写 `0x0`）与 `build-public/passport-os.bin`（写 `0x10000`）。
+  Outputs: `build-public/FoloToy-AI-Passport-full.bin` (write to `0x0`) and `build-public/passport-os.bin` (write to `0x10000`).
 
-## 6. 烧录
+## 6. Flash
 
-### A. 保留数据升级（应用镜像 → `0x10000`）
+### A. Upgrade preserving data (app image → `0x10000`)
 
 ```bash
 PY -m esptool --chip esp32c3 --port PORT --baud 460800 write-flash \
@@ -120,7 +120,7 @@ PY -m esptool --chip esp32c3 --port PORT --baud 460800 write-flash \
   0x10000 <xxx-app.bin>
 ```
 
-### B. 完整安装（完整镜像 → `0x0`，需用户同意）
+### B. Full install (full image → `0x0`, requires user consent)
 
 ```bash
 PY -m esptool --chip esp32c3 --port PORT --baud 460800 write-flash \
@@ -128,30 +128,30 @@ PY -m esptool --chip esp32c3 --port PORT --baud 460800 write-flash \
   0x0 <xxx-full.bin>
 ```
 
-用户明确要求“全新安装 / 彻底清空”时，可在写入前先执行（同样需要同意，且必须已备份）：
+When the user explicitly requests a "fresh install / full erase", you may run the following before writing (also requires consent and a completed backup):
 
 ```bash
 PY -m esptool --chip esp32c3 --port PORT --baud 460800 erase-flash
 ```
 
-> Windows PowerShell 中把行尾 `\` 换成反引号 `` ` ``，或把命令写在一行。
+> In Windows PowerShell, replace line-ending `\` with a backtick `` ` ``, or put the command on a single line.
 
-## 7. 验证
+## 7. Verify
 
-写入成功后设备会自动重启。可选：用串口读启动日志（115200 波特率），应看到
-`Loaded app from partition at offset 0x10000` 与 `Passport OS Boot Complete`；串口发送字符 `v` 后日志中出现 `heap_ok=1`。
+After a successful write, the device will reboot automatically. Optionally, read the boot log over serial (115200 baud); you should see
+`Loaded app from partition at offset 0x10000` and `Passport OS Boot Complete`; sending the character `v` over serial should log `heap_ok=1`.
 
 ```bash
 PY -m serial.tools.miniterm PORT 115200
 ```
 
-**异常处理**：若日志反复出现 `rst:0x7 (TG0WDT_SYS_RST)` 或 `Invalid image block, can't boot`，通常是镜像写错地址。用第 6B 步把完整镜像写回 `0x0` 恢复；仍不行就用第 4 步的备份 `write-flash 0x0 <backup.bin>` 原样写回。详见 [安全刷机指南](safe-flashing.zh_CN.md)。
+**Troubleshooting**: If the log repeatedly shows `rst:0x7 (TG0WDT_SYS_RST)` or `Invalid image block, can't boot`, the image was usually written to the wrong offset. Recover by writing the full image back to `0x0` using Step 6B; if that still fails, restore the backup from Step 4 verbatim with `write-flash 0x0 <backup.bin>`. See the [Safe Flashing Guide](safe-flashing.zh_CN.md) for details.
 
-## 8. 告诉用户下一步
+## 8. Tell the User What to Do Next
 
-- **完整安装后**：手机连接设备屏幕上显示的热点 `Passport-WiFi-XXXX`，浏览器打开 `http://192.168.4.1`，完成 Wi-Fi、个人资料与名片设置。
-- **按键**：任意界面**双击确定键**唤醒小智；首页短按确定进入应用抽屉；长按确定返回。
-- **可选：Windows 电脑伴侣 AI Passport Studio**（无线麦克风、设备遥控、3D 桌面宠物）。需要 Python 3.11+；无线麦还需安装 [VB-CABLE](https://vb-audio.com/Cable/)：
+- **After a full install**: Connect a phone to the hotspot `Passport-WiFi-XXXX` shown on the device screen, open `http://192.168.4.1` in a browser, and complete Wi-Fi, profile, and business card setup.
+- **Buttons**: **Double-click OK** on any screen to wake Xiaozhi; short-press OK on the home screen to enter the app drawer; long-press OK to go back.
+- **Optional: Windows desktop companion AI Passport Studio** (wireless microphone, device remote control, 3D desktop pet). Requires Python 3.11+; wireless mic also requires [VB-CABLE](https://vb-audio.com/Cable/):
 
   ```bat
   git clone https://github.com/manchunx7-bit/passport-os.git
@@ -161,6 +161,6 @@ PY -m serial.tools.miniterm PORT 115200
   companion\Start_Passport_Studio.bat
   ```
 
-  电脑与设备连同一 Wi-Fi，按 Studio 提示输入设备屏幕上的 6 位配对码。
+  Connect the PC and device to the same Wi-Fi, and enter the 6-digit pairing code shown on the device screen as prompted by Studio.
 
-最后向用户汇报：安装的版本、使用的方式（升级 / 完整安装）、备份文件位置，以及上面的下一步。
+Finally, report to the user: the installed version, the method used (upgrade / full install), the backup file location, and the next steps above.

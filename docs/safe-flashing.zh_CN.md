@@ -1,67 +1,67 @@
-# 安全刷机指南
+# Safe Flashing Guide
 
-本指南说明如何为 FoloToy AI Passport（ESP32-C3、8 MB Flash）选择镜像、备份数据并完成烧录。适用于 Windows、macOS、Linux 和 WSL。只想使用预编译固件时，不需要安装 ESP-IDF。
+This guide explains how to choose an image, back up data, and flash a FoloToy AI Passport (ESP32-C3, 8 MB Flash). It applies to Windows, macOS, Linux, and WSL. You do not need to install ESP-IDF if you only want to use prebuilt firmware.
 
-> **一句话原则：完整镜像写 `0x0`，应用镜像只写 `0x10000`。**
-> 把应用镜像写到 `0x0` 会覆盖二级 bootloader 和分区表，设备会反复重启。
+> **One-sentence rule: Write full images to `0x0`, and app images only to `0x10000`.**
+> Writing an app image to `0x0` overwrites the second-stage bootloader and partition table, causing the device to boot-loop.
 
-## 适用硬件
+## Supported Hardware
 
 - FoloToy AI Passport
-- ESP32-C3、8 MB Flash
-- 屏幕、音频编解码器、按键电路与发布包的 `partitions.csv` 匹配
+- ESP32-C3, 8 MB Flash
+- Screen, audio codec, and button circuitry matching the release package's `partitions.csv`
 
-外观相似但 Flash 容量、屏幕、引脚或音频芯片不同的设备不能直接刷入。
+Devices that look similar but have a different Flash size, screen, pinout, or audio chip cannot be flashed directly.
 
-## 先分清两类镜像
+## Distinguish the Two Image Types First
 
-同一个版本会提供两个镜像，先确认自己要哪一种：
+Each release provides two images. Confirm which one you need before flashing:
 
-| 你的情况 | 选择镜像 | 写入地址 | 数据影响 |
+| Your situation | Image to choose | Write address | Data impact |
 | --- | --- | --- | --- |
-| 首次安装、彻底重置或更换分区布局 | `FoloToy-AI-Passport-vX.Y.Z-full.bin` | `0x0` | 覆盖范围内全部数据，刷完需要重新配网 |
-| 已装 Passport OS，只想升级固件 | `passport-os.bin`（发布包的 `*-app.bin`） | `0x10000` | 保留 Wi-Fi、头像、名片、提醒、清单和设置 |
+| First-time install, full reset, or partition layout change | `FoloToy-AI-Passport-vX.Y.Z-full.bin` | `0x0` | Overwrites all data within the image range; Wi-Fi must be reconfigured after flashing |
+| Passport OS already installed, just upgrading firmware | `passport-os.bin` (`*-app.bin` in release package) | `0x10000` | Preserves Wi-Fi, avatar, business card, reminders, checklists, and settings |
 
-分区布局（`partitions.csv`）：
+Partition layout (`partitions.csv`):
 
-| 区域 | 偏移 | 大小 | 内容 |
+| Region | Offset | Size | Contents |
 | --- | --- | --- | --- |
-| bootloader | `0x0` | — | 二级 bootloader |
-| 分区表 | `0x8000` | `0x1000` | 分区定义 |
-| NVS | `0x9000` | `0x6000` | Wi-Fi、设置、应用数据 |
-| phy_init | `0xF000` | `0x1000` | 射频校准 |
-| factory app | `0x10000` | `0x400000` | 应用固件 |
-| cardid | `0x410000` | — | 设备身份 |
-| storage | `0x420000` | — | 头像、名片等文件 |
+| bootloader | `0x0` | — | Second-stage bootloader |
+| partition table | `0x8000` | `0x1000` | Partition definitions |
+| NVS | `0x9000` | `0x6000` | Wi-Fi, settings, app data |
+| phy_init | `0xF000` | `0x1000` | RF calibration |
+| factory app | `0x10000` | `0x400000` | Application firmware |
+| cardid | `0x410000` | — | Device identity |
+| storage | `0x420000` | — | Files such as avatars and business cards |
 
-升级前请确认设备当前分区布局与本表一致。旧版本或自行改过分区表的设备，应使用完整镜像重新安装。
+Before upgrading, confirm that the device's current partition layout matches this table. Older versions or devices with a custom-modified partition table should be reinstalled with a full image.
 
-## 准备
+## Preparation
 
-1. 安装 Python 3.11 或更新版本。
-2. 安装 esptool：
+1. Install Python 3.11 or newer.
+2. Install esptool:
 
 ```bash
 python3 -m pip install --user esptool
 ```
 
-Windows 用 `py -m pip install esptool`，后面把 `python3` 换成 `py`。
+On Windows, use `py -m pip install esptool`, and replace `python3` with `py` in subsequent commands.
 
-3. 用 USB 数据线连接设备，确认串口：
+3. Connect the device with a USB data cable and identify the serial port:
 
-| 系统 | 常见串口 | 查看方式 |
+| OS | Common port names | How to check |
 | --- | --- | --- |
-| Windows | `COM3`、`COM5` | 设备管理器 → 端口 |
+| Windows | `COM3`, `COM5` | Device Manager → Ports |
 | macOS | `/dev/cu.usbmodem101` | `ls /dev/cu.usbmodem*` |
-| Linux | `/dev/ttyUSB0`、`/dev/ttyACM0` | `ls /dev/ttyUSB* /dev/ttyACM*` |
+| Linux | `/dev/ttyUSB0`, `/dev/ttyACM0` | `ls /dev/ttyUSB* /dev/ttyACM*` |
 
-Linux 提示权限不足时，把当前用户加入 `dialout` 组并重新登录：
+On Linux, if you get a permission error, add the current user to the `dialout` group and log back in:
 
 ```bash
 sudo usermod -aG dialout "$USER"
 ```
 
-4. 校验下载的镜像（可选）：
+4. Verify the downloaded image checksum (optional):
 
 ```bash
 # macOS / Linux
@@ -70,21 +70,21 @@ shasum -a 256 FoloToy-AI-Passport-vX.Y.Z-full.bin
 Get-FileHash .\FoloToy-AI-Passport-vX.Y.Z-full.bin -Algorithm SHA256
 ```
 
-## 普通升级：只写应用分区（保留数据）
+## Routine Upgrade: Write App Partition Only (Preserve Data)
 
-这是日常更新推荐的方式。以完整构建产物 `build-public/passport-os.bin` 为例。
+This is the recommended method for routine updates. The examples below use the full build output `build-public/passport-os.bin`.
 
-### 用 ESP-IDF（推荐）
+### Using ESP-IDF (Recommended)
 
-在已激活 ESP-IDF 的终端里执行，`app-flash` 会从 `flash_args` 读取正确偏移：
+Run from a terminal with ESP-IDF activated. `app-flash` reads the correct offset from `flash_args`:
 
 ```bash
 idf.py -B build-public -p /dev/cu.usbmodem101 app-flash
 ```
 
-Windows 示例：`idf.py -B build-public -p COM3 app-flash`。
+Windows example: `idf.py -B build-public -p COM3 app-flash`.
 
-### 直接用 esptool
+### Using esptool Directly
 
 ```bash
 # macOS / Linux
@@ -98,13 +98,13 @@ py -m esptool --chip esp32c3 --port COM3 --baud 460800 write-flash `
   0x10000 .\passport-os.bin
 ```
 
-> 应用镜像只能写 `0x10000`。写到 `0x0` 时 ROM 会把应用当成二级 bootloader，串口反复输出
-> `rst:0x7 (TG0WDT_SYS_RST)` 和 `Invalid image block, can't boot`，屏幕不断闪烁重启；
-> 从 `0x0` 起的数 MB 写入还会覆盖分区表和 NVS。
+> App images must only be written to `0x10000`. If written to `0x0`, the ROM treats the app as the second-stage bootloader, repeatedly printing
+> `rst:0x7 (TG0WDT_SYS_RST)` and `Invalid image block, can't boot` on serial while the screen flashes and reboots;
+> writing several megabytes starting at `0x0` also overwrites the partition table and NVS.
 
-## 首次安装或彻底重置：完整镜像
+## First-Time Install or Full Reset: Full Image
 
-完整镜像已经包含 bootloader、分区表和应用，写入 `0x0`。它会覆盖范围内的配置，刷完进入首次配网。需要彻底清空时先擦除整片 Flash：
+The full image already contains the bootloader, partition table, and app, and is written to `0x0`. It overwrites configuration within its range and boots into first-time Wi-Fi setup. If you need a completely clean slate, erase the entire Flash first:
 
 ```powershell
 # Windows PowerShell
@@ -122,31 +122,31 @@ python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 --baud 460800 \
   0x0 FoloToy-AI-Passport-vX.Y.Z-full.bin
 ```
 
-不擦除整片 Flash 也可以写完整镜像，但 NVS 中的旧配置会保留；要保证干净的首次体验，仍然需要 `erase-flash`。
+You can also write the full image without erasing the entire Flash, but old settings in NVS will remain; `erase-flash` is still required for a clean first-time experience.
 
-**在没有备份和明确授权时，不要执行 `erase-flash`，也不要把完整镜像写进已有设备。**
+**Do not run `erase-flash` or write a full image to an existing device without a backup and explicit authorization.**
 
-## 烧录后确认
+## Post-Flash Verification
 
-1. 烧录期间不要拔 USB。写入成功后设备自动复位。
-2. 查看串口日志（`Ctrl+]` 退出）：
+1. Do not unplug USB while flashing. The device resets automatically after a successful write.
+2. Inspect the serial log (exit with `Ctrl+]`):
 
 ```bash
 idf.py -B build-public -p /dev/cu.usbmodem101 monitor
 ```
 
-正常启动应包含：
+A healthy boot log should include:
 
 - `boot: Loaded app from partition at offset 0x10000`
 - `App version: ...`
 - `Passport OS Boot Complete`
 
-3. 在串口输入 `v`，日志会出现 `heap_ok=1`。
-4. 普通升级后确认 Wi-Fi 仍已连接、头像和名片仍在；完整镜像后确认进入 `Passport-WiFi-xxxx` 热点配网页。
+3. Send `v` over serial; the log should report `heap_ok=1`.
+4. After a routine upgrade, confirm Wi-Fi is still connected and your avatar and business card are intact; after a full image flash, confirm the device enters the `Passport-WiFi-xxxx` hotspot provisioning page.
 
-## 写错偏移如何恢复
+## Recovering from a Wrong Offset
 
-如果误把应用镜像写到 `0x0`，按完整布局恢复。NVS 配置会丢失，设备回到首次配网；`cardid` 和 `storage` 未被覆盖时仍保留。
+If an app image was accidentally written to `0x0`, recover using the full layout. NVS settings will be lost and the device will return to first-time Wi-Fi setup; `cardid` and `storage` remain intact if they were not overwritten.
 
 ```bash
 python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 \
@@ -159,16 +159,16 @@ python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 \
   0x10000 build-public/passport-os.bin
 ```
 
-`0x9000/0x7000` 同时覆盖 NVS 与 phy_init，被应用数据污染后必须清空，由固件重新初始化。也可以直接刷入对应版本的完整镜像。
+`0x9000/0x7000` covers both NVS and phy_init, which must be erased after being corrupted by app data so the firmware can reinitialize them. You can also flash the corresponding version's full image directly.
 
-## 常见问题
+## FAQ
 
-**刷完还是旧界面**：确认写入的是新构建的 `passport-os.bin`，并且地址是 `0x10000`；应用镜像不会更新 bootloader 和分区表。
+**Still showing the old UI after flashing**: Confirm you wrote the newly built `passport-os.bin` to `0x10000`; app images do not update the bootloader or partition table.
 
-**应用镜像写到 `0x0` 后无限重启**：按上一节恢复完整布局，不要继续重复写应用镜像。
+**Boot-looping after writing an app image to `0x0`**: Follow the previous section to restore the full layout; do not keep rewriting the app image.
 
-**始终看不到串口**：换一根支持数据传输的 USB 线；Windows 安装 CP210x/CH34x 驱动；Linux 检查 `dialout` 权限；WSL 需要 `usbipd` 把 USB 设备绑定进发行版，或直接在 Windows 上用 esptool。
+**Serial port never appears**: Try a different USB cable that supports data transfer; on Windows install CP210x/CH34x drivers; on Linux check `dialout` permissions; on WSL use `usbipd` to attach the USB device to the distro, or run esptool directly on Windows.
 
-**Wi-Fi 和资料丢失**：完整镜像或 `erase-flash` 会清空配置。日常升级请只用应用镜像，并在操作前备份。
+**Wi-Fi and user data disappeared**: Full images or `erase-flash` wipe configuration. For routine upgrades, use only the app image and back up first.
 
-**烧录中途断开**：重新连接设备，重复同一命令；写入失败通常不会破坏设备，必要时用完整镜像恢复。
+**Disconnected midway through flashing**: Reconnect the device and repeat the same command; a failed write usually does not damage the device, and you can recover with the full image if needed.

@@ -1,38 +1,38 @@
-# Passport OS v0.2.0-rc.61 · 天气稳定加载与大音量破音修复
+# Passport OS v0.2.0-rc.61 · Reliable Weather Loading & High-Volume Distortion Fix
 
-2026-11-15，社区发布用本地固件包；尚未上传或公开发布。
+2026-11-15, local firmware package for community release; not yet uploaded or publicly released.
 
-## 更新内容
+## What's Changed
 
-### 首页天气不再长时间显示“暂无”
+### Home Weather No Longer Stuck on "N/A"
 
-天气服务 `api.open-meteo.com` 会按地区把设备分配到不同的海外服务器，国内部分网络分到的服务器长时间连不上，首页就一直显示“暂无”。本版改进：
+`api.open-meteo.com` routes devices to different overseas servers by region, and on some networks in China the assigned server can hang indefinitely, leaving the home screen stuck on "N/A". Improvements in this release:
 
-- 每个天气服务器最多等待 15 秒，连不上时自动改用 Open-Meteo 的另一组服务器（`historical-forecast-api.open-meteo.com`，提供相同的实时天气数据），并记住可用的服务器，下次优先使用。
-- 请求天气期间临时提高 Wi-Fi 响应速度，请求结束后立即恢复省电模式，缩短连接时间。
-- 天气获取失败后先隔 30 秒快速重试两次，之后每 2 分钟重试一次，避免亮屏的一分钟内一直显示“暂无”。
+- Waits up to 15 s per weather server. If unreachable, automatically falls back to Open-Meteo's alternate endpoint (`historical-forecast-api.open-meteo.com`, serving the same live weather data) and remembers the working server to try first next time.
+- Temporarily boosts Wi-Fi responsiveness during weather requests and immediately restores power-save mode afterward to shorten connection time.
+- Retries twice quickly at 30 s intervals after a weather fetch failure, then every 2 minutes, avoiding prolonged "N/A" right after waking the screen.
 
-天气更新规则：已设置城市、已连接 Wi-Fi 且首页亮屏时，约 15 秒后首次请求天气；成功后天气每 15 分钟刷新，空气质量（PM2.5）每 30 分钟刷新。熄屏或离开首页期间暂停，回到首页后补充到期更新。
+Weather refresh rules: with a city set, Wi-Fi connected, and the home screen awake, the first fetch runs after ~15 s; on success, weather refreshes every 15 minutes and air quality (PM2.5) every 30 minutes. Updates pause while the screen is off or away from home, and due updates run upon returning home.
 
-### 收音机和小智大音量破音
+### Radio & Xiaozhi High-Volume Distortion
 
-音量调到最高时，收音机和小智的声音此前会被直接削波，听起来破音。现在两者与网易云音乐使用同一套扬声器保护：滤除小喇叭难以重放的 120 Hz 以下低频，并在高音量时限制峰值。音量 80% 及以下声音不变。
+At max volume, Radio and Xiaozhi audio previously hard-clipped, causing audible distortion. Both now use the same speaker protection as NetEase Cloud Music: filtering out sub-120 Hz bass that the small speaker cannot reproduce cleanly, and limiting peaks at high volume. Audio at 80% volume and below is unchanged.
 
-## 包内文件与烧录
+## Package Files and Flashing
 
-- `FoloToy-AI-Passport-v0.2.0-rc.61-app.bin`：相同分区布局的现有 Passport OS 升级，偏移 **0x10000**。先备份，只写应用镜像，不勾选整片擦除，保留配置和资料。
-- `FoloToy-AI-Passport-v0.2.0-rc.61-full.bin`：全新安装，偏移 **0x0**。选择 ESP32-C3、8 MB Flash、DIO、80 MHz。需要彻底清空时先备份，再整片擦除并烧录；Wi-Fi、身份、名片、设置和其他本地数据会被清除。
-- `Passport-OS-v0.2.0-rc.61-source.zip`：对应源码快照，包含构建期修复脚本及第三方许可。
-- `SHA256.txt`、`manifest.json`、`verification.json`：文件校验值、镜像信息和验证范围。
+- `FoloToy-AI-Passport-v0.2.0-rc.61-app.bin`: Upgrade an existing Passport OS install with the same partition layout at offset **0x10000**. Back up first, flash only the app image, and do not select full chip erase to preserve config and data.
+- `FoloToy-AI-Passport-v0.2.0-rc.61-full.bin`: Clean install at offset **0x0**. Select ESP32-C3, 8 MB Flash, DIO, 80 MHz. When wiping completely, back up first, then erase flash and write; Wi-Fi, identity, contact card, settings, and other local data will be cleared.
+- `Passport-OS-v0.2.0-rc.61-source.zip`: Matching source snapshot, including build-time patch scripts and third-party licenses.
+- `SHA256.txt`, `manifest.json`, `verification.json`: File checksums, image metadata, and verification scope.
 
-首次安装后按屏幕提示连接 `Passport-WiFi-XXXX` 热点，打开 `http://192.168.4.1`，配置 Wi-Fi 并选择城市，然后回到首页保持亮屏等待天气更新。
+After first install, follow the screen prompt to connect to `Passport-WiFi-XXXX`, open `http://192.168.4.1`, configure Wi-Fi and select a city, then return to the home screen and keep it awake until weather updates.
 
-## 验证范围
+## Verification Scope
 
-- 完整主机回归、发布配置构建、固件布局与 SRAM 检查、仓库检查通过。新增测试覆盖天气主服务器/备用服务器卡住、两者都失败、离开首页取消，以及 16–48 kHz 下的扬声器滤波与限幅。
-- 本包中的 rc.61 应用镜像已实机烧录：保留数据升级后天气与 PM2.5 自动更新成功；整片擦除并完整烧录后 8 MiB 读回逐字节一致，用户重新配网后确认天气正常加载。
-- 自动切换到备用天气服务器的过程仅由主机测试验证，实机测试时尚未遇到主服务器不可用的情况。
-- 大音量音质改动未经人工试听验收；如果在最高音量下仍有失真，可能来自喇叭或功放本身。
-- 未单独等待完整 15 分钟周期，未验收所有弱网、断网恢复情形；不包含新的电流、续航或长期可靠性结论。
+- Full host regression, release-config build, firmware layout, SRAM checks, and repo checks passed. New tests cover hung primary/backup weather servers, both failing, cancellation when leaving home, and speaker filtering/limiting at 16–48 kHz.
+- The rc.61 app image in this package was flashed to real hardware: weather and PM2.5 auto-updated after data-preserving upgrade; after full-chip erase and full write, 8 MiB readback matched byte-for-byte, and the user confirmed weather loaded normally after re-provisioning.
+- Automatic failover to the backup weather server was verified in host tests only; the primary server did not go down during hardware testing.
+- High-volume audio changes have not been manually listened to for sign-off; if distortion remains at max volume, it may come from the speaker or amplifier hardware itself.
+- A full 15-minute refresh cycle was not waited out, and not all weak-network or disconnect/recovery cases were tested; no new power, battery life, or long-term reliability claims are made.
 
-公开固件从发布配置构建，不含设备备份、个人网络配置、身份、名片或私密日志。升级包不会自动发布，上传操作由维护者完成。
+Public firmware is built from the release configuration and contains no device backups, personal network configs, identity, contact card, or private logs. Packages are not auto-published; upload is performed by the maintainer.

@@ -2,40 +2,40 @@
 
 Base: main `d19caf6439bfa64441d458927a83fccc67526634`. The previous functional fixes remain in place. The device now keeps both refined visual directions as selectable themes.
 
-## 双主题
+## Dual Themes
 
-- **经典绿磷光**：恢复上一版的近黑绿底、磷光绿文字与更明显的终端框线。
-- **复古旅行仪器**：炭黑、暖白与琥珀色，采用更开放的标题和内容排版。
-- 两套主题共用全部页面、字体、图片和显示缓冲，只保存两张十色调色板与一个当前主题值。设置中的“外观主题”可以即时切换，选择写入 NVS，重启后继续使用；恢复默认设置会回到旅行仪器。
-- 用户已在实机验证旅行仪器版本，反馈运行和显示没有问题。经典绿磷光及新增切换流程仍需在最终固件上实机复测。
+- **Classic Green Phosphor**: Restores the previous near-black green background, phosphor green text, and more pronounced terminal borders.
+- **Retro Travel Instrument**: Charcoal black, warm white, and amber, using more open title and content typography.
+- Both themes share all pages, fonts, images, and display buffers, storing only two 10-color palettes and one active theme value. "Appearance Theme" in Settings switches immediately, persists the choice to NVS across reboots, and factory reset restores Travel Instrument.
+- The user has verified the Travel Instrument build on real hardware and reported no runtime or display issues. Classic Green Phosphor and the new switching flow still need to be re-verified on hardware with the final firmware.
 
-## 视觉规则
+## Visual Rules
 
-- 炭黑 `#181B1C` 为背景，暖白 `#EEE7D6` 为正文，琥珀 `#DDB36C` 用于焦点、仪表和重点信息。灰米色用于辅助文字，柔绿只承担成功状态。
-- 标题采用开放排版和单条底线；说明文字、副标题、对话正文不使用闭合框。输入框、风险提示和实际游戏场地保留必要的边界。
-- 中文正文以现有 16px 字库为主，页面标题保留现有 20px 子集；英文和数字采用现有 Montserrat 14/20px。不引入新字体文件；点阵时钟作为唯一大号仪表例外。原有中文子集暂不强行合并，避免缺字与新增完整字库。
-- 正文字距为 0，标题字距 1px。小智长回复行距 4px、段间距 12px，避免像素字挤在一起。固定宽度的姓名和应用副标题使用省略显示。
+- Charcoal `#181B1C` for background, warm white `#EEE7D6` for body text, and amber `#DDB36C` for focus, gauges, and key information. Gray-beige is used for secondary text, and soft green is reserved strictly for success states.
+- Titles use open typography with a single bottom rule; descriptions, subtitles, and dialog body text do not use closed boxes. Input fields, risk warnings, and actual game playfields retain necessary borders.
+- Chinese body text mainly uses the existing 16px font, while page titles keep the existing 20px subset; English and numbers use the existing Montserrat 14/20px fonts. No new font files are introduced; the dot-matrix clock is the sole large-gauge exception. Existing Chinese subsets are not forcibly merged yet to avoid missing glyphs or adding a full font.
+- Body letter-spacing is 0; title letter-spacing is 1px. Long Xiaozhi replies use 4px line spacing and 12px paragraph spacing so pixel text does not crowd together. Fixed-width names and app subtitles use ellipsis truncation.
 
-## 页面同步
+## Page Sync
 
-| 范围 | 实现 |
+| Scope | Implementation |
 | --- | --- |
-| 启动 | PASSPORT OS / TRAVEL INSTRUMENT，保留有界标题揭示 |
-| 首页 | 通行证身份标识、照片档案、点阵时钟；资料区改为底部分隔线，缩小温度字号，旅行底图使用琥珀色；去掉重复文字阴影 |
-| 抽屉 | PASSPORT / TOOLS 目录、开放图标与标题、无框英文副标题、细页码刻线；去掉八个角括号对象 |
-| 设置 | 16px 列表正文、左侧选中标记、统一标题与操作提示 |
-| AI 语音全部状态 | 开放标题、无框内容面板，说明文字统一 16px；就绪/发送说明去框，保留风险与主要操作的强调 |
-| 小智 | 无框状态行，正文上方分隔线、加宽阅读区、增加行距与段间距 |
-| 收音机和设置/配网子页 | 统一配色，保留调谐刻度和琥珀指针；去掉通用面板框，时钟回归辅助字号，正文复用中文 16px 字库 |
-| 两个游戏 | 同步系统配色与提示，结果页上下细线，保留游戏对象的功能色；音量轨道与填充保持区分 |
-| 手机资料/配网页及成功页 | 同色系、开放标题与卡片，输入和按钮保留交互边界；使用设备本地字体，无网络字体 |
+| Boot | `PASSPORT OS / TRAVEL INSTRUMENT`, keeping the bounded title reveal |
+| Home | Passport identity tag, photo profile, dot-matrix clock; profile area switched to a bottom divider line, smaller temperature font, travel artwork in amber; removed duplicate text shadow |
+| Drawer | `PASSPORT / TOOLS` catalog, open icons and titles, unboxed English subtitles, thin page-number ticks; removed eight corner-bracket objects |
+| Settings | 16px list body text, left-side selection marker, unified title and action hint |
+| AI Voice (all states) | Open title, unboxed content panel, descriptions unified at 16px; removed boxes from ready/send instructions while keeping emphasis on risks and primary actions |
+| Xiaozhi | Unboxed status line, divider above body text, wider reading area, increased line and paragraph spacing |
+| Radio and settings/provisioning subpages | Unified palette, keeping tuning scale and amber needle; removed generic panel boxes, clock returned to secondary size, body text reuses Chinese 16px font |
+| Both games | Synced system palette and hints, thin top/bottom rules on result screens, keeping functional game-object colors; volume track and fill remain distinct |
+| Mobile profile/provisioning & success pages | Matching palette, open titles and cards, inputs and buttons keep interactive borders; uses device-local fonts with no web fonts |
 
-## 资源约束与验证
+## Resource Constraints and Verification
 
-没有新增字体位图、图片资源、全屏离屏缓冲或常驻背景动画。首页减少一个重复标签、增加一个身份标签；抽屉删除八个装饰对象、增加一个目录标签。其他页面复用现有控件，主要修改样式和布局。页面常驻对象数量没有因装饰扩张；字符串和样式属性仍可能改变少量内存占用，不能把对象数直接换算成实测堆内存收益。
+No new font bitmaps, image assets, full-screen offscreen buffers, or persistent background animations were added. Home removed one duplicate label and added one identity label; the drawer deleted eight decorative objects and added one catalog label. Other pages reuse existing widgets, mainly changing styles and layout. The number of persistent page objects did not grow due to decoration; strings and style properties can still alter memory slightly, so object counts cannot be converted directly into measured heap savings.
 
-双主题提交 `b5dd137fba4754c16c9d9a63dd1a8ab29243c323` 已通过 ESP-IDF 5.5.3 完整编译、镜像合并和分区保护校验。应用为 3,038,992 字节，相比单一旅行仪器版本增加 1,008 字节；4 MiB 应用分区仍剩约 28%。两张调色板本身占 80 字节只读数据，另有一个活动主题状态值和一个 NVS 键。不改变屏幕缓冲、硬件引脚或分区表。
+Dual-theme commit `b5dd137fba4754c16c9d9a63dd1a8ab29243c323` passed full ESP-IDF 5.5.3 compilation, image merge, and partition protection verification. The app is 3,038,992 bytes, an increase of 1,008 bytes over the single Travel Instrument version; the 4 MiB app partition still has ~28% free. The two palettes themselves occupy 80 bytes of read-only data, plus one active theme state value and one NVS key. Screen buffers, hardware pins, and the partition table are unchanged.
 
-构建与固件产物见 [GitHub Actions 34987914612](https://github.com/manchunx7-bit/passport-os/actions/runs/34987914612)。
+See [GitHub Actions 34987914612](https://github.com/manchunx7-bit/passport-os/actions/runs/34987914612) for the build and firmware artifacts.
 
-主机回归测试通过。实物验收仍需要：240×320 逐页检查长姓名/SSID/中英文混排、语音全部状态及长回复、最低亮度可读性；循环切换全部应用记录最小空闲堆与最大连续块。没有实物测量前，不宣称已验证峰值 RAM、功耗或所有页面的渲染效果。
+Host regression tests passed. Real-hardware acceptance still requires: checking 240×320 page by page for long names/SSIDs/mixed CJK-Latin text, all voice states and long replies, and readability at minimum brightness; switching across all apps in a loop while recording minimum free heap and largest contiguous block. Without hardware measurements, do not claim peak RAM, power consumption, or rendering across all pages is verified.

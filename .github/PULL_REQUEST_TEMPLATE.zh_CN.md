@@ -1,45 +1,45 @@
 <p align="right">
-  <strong>简体中文</strong> · <a href="PULL_REQUEST_TEMPLATE.md">English</a>
+  <strong>zh_CN</strong> · <a href="PULL_REQUEST_TEMPLATE.md">English</a>
 </p>
 
-> GitHub 默认使用英文 PR 模板。本文件仅作为中文填写参考，提交的 PR 标题与正文仍须使用英文。
+> GitHub uses the English PR template by default. This file serves as an alternate reference; submitted PR titles and bodies must still be in English.
 
-## 摘要
+## Summary
 
-<!-- 这个 PR 解决了什么问题？用户可见行为有哪些变化？ -->
+<!-- What problem does this PR solve? What user-visible behavior changes? -->
 
-## 范围与兼容性
+## Scope and Compatibility
 
-- 受影响板卡/版本：
-- 受影响子系统：
-- 接线或引脚映射影响：无
-- Flash、分区或持久化数据影响：无
-- 向后兼容性影响：无
+- Affected board/revision:
+- Affected subsystem:
+- Wiring or pin mapping impact: None
+- Flash, partition, or persistent data impact: None
+- Backward compatibility impact: None
 
-## 验证
+## Verification
 
-| 检查 | 结果 | 证据或备注 |
+| Check | Result | Evidence or Notes |
 | --- | --- | --- |
 | Build | PASS / FAIL / NOT RUN | |
 | Host tests | PASS / FAIL / NOT RUN | |
 | Device tests | PASS / FAIL / NOT RUN | |
-| Unverified | — | 列出仍需板卡、仪器或用户完成的检查 |
+| Unverified | — | List checks that still require a board, instrument, or user |
 
-执行的命令：
+Commands run:
 
 ```text
 ./tools/validate.sh
 ```
 
-## 真机证据
+## On-Device Evidence
 
-<!-- 适用时记录板卡版本、观察行为、日志、测量结果及显示照片/截图。禁止包含凭证或设备二维码秘密。 -->
+<!-- When applicable, record board revision, observed behavior, logs, measurements, and display photos/screenshots. Do not include credentials or private device QR secrets. -->
 
-## 检查清单
+## Checklist
 
-- [ ] 已审查完整 diff，并排除无关或生成文件。
-- [ ] 已运行相关验证命令，或说明未运行原因。
-- [ ] 已分别报告 build、host tests 与 device tests。
-- [ ] 已更新发生变化的硬件事实或长期行为对应的权威文档。
-- [ ] 若用户可见行为、兼容性或发布流程变化，已更新 `docs/CHANGELOG.zh_CN.md`。
-- [ ] 已移除凭证、私密设备链接、个人数据和未脱敏日志。
+- [ ] Reviewed the full diff and excluded unrelated or generated files.
+- [ ] Ran relevant verification commands, or explained why they were not run.
+- [ ] Reported build, host tests, and device tests separately.
+- [ ] Updated authoritative docs for any changed hardware facts or long-term behavior.
+- [ ] Updated `docs/CHANGELOG.zh_CN.md` if user-visible behavior, compatibility, or release flow changed.
+- [ ] Removed credentials, private device links, personal data, and unredacted logs.

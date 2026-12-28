@@ -1,249 +1,230 @@
-# AI语音 · Wi-Fi UDP 通道设计（2026-09-12）
+# AI Voice · Wi-Fi UDP Channel Design (2026-09-12)
 
-> 本文是**设备端与 companion 端共同遵守的契约**。改一侧必须同步另一侧。
+> This document is the **shared contract between the device and the companion app**. Changes on one side must be kept in sync on the other.
 
-## 0. 一句话
+## 0. In One Sentence
 
-把 AI语音 的上行通道从 BLE 换成 Wi-Fi UDP：设备与电脑在同一局域网，companion 每秒广播 beacon，
-设备听到后学到电脑 IP，之后音频与事件走 UDP 单播；**BLE 整层移除**。
+Replace AI Voice's uplink transport from BLE to Wi-Fi UDP: the device and PC are on the same LAN, the companion broadcasts a beacon every second, the device hears it and learns the PC's IP, and then audio and events flow over UDP unicast; **the entire BLE layer is removed**.
 
 ---
 
-## 1. 为什么换（BLE 的现状代价）
+## 1. Why Switch (Cost of the Previous BLE Setup)
 
-| 代价 | 证据 |
+| Cost | Evidence |
 | --- | --- |
-| 进语音就杀 Wi-Fi，其他应用全断 | `app_voice.cc` `suspend_wifi_driver()` → `StopStation()` + `esp_wifi_deinit()` |
-| NimBLE controller 常驻 ~44.7KB，剩余最大连续块仅 ~7KB | `ble_audio.c` 原注释 |
-| 发送栈 4096→5120（+1KB）即 `ble_hs_start` 失败 → **重启循环** | 同上 |
-| 射频干扰造成幽灵按键 | `app_state.c` 为此堆了 5 组 mV 门禁 |
-| 代码体量 | `ble_audio.c` 747 行，占 voice 传输层近一半 |
+| Entering Voice kills Wi-Fi, disconnecting all other apps | `app_voice.cc` `suspend_wifi_driver()` → `StopStation()` + `esp_wifi_deinit()` |
+| NimBLE controller stays resident at ~44.7KB, leaving only ~7KB largest contiguous block | Original comment in `ble_audio.c` |
+| Raising TX stack 4096→5120 (+1KB) causes `ble_hs_start` to fail → **boot loop** | Same as above |
+| RF interference caused ghost button presses | `app_state.c` stacked 5 groups of mV gates to fight this |
+| Code size | `ble_audio.c` was 747 lines, nearly half of the voice transport layer |
 
-**历史事实**：本站点原本存在过 Wi-Fi 通道，用的是 **WebSocket + mDNS**（`ws_client.c` / `mdns_resolver.c` /
-`wifi_app.c`），已随重构整体移除，且 git 历史被 squash 过（只剩 1 个 commit），不可恢复。
-本次用 **UDP** 重建，理由：
+**Historical fact**: This project originally had a Wi-Fi channel using **WebSocket + mDNS** (`ws_client.c` / `mdns_resolver.c` / `wifi_app.c`), which was completely removed during refactoring, and the git history was squashed (only 1 commit remains), so it is unrecoverable.
+We are rebuilding on **UDP** because:
 
-- 无需 HTTP Upgrade / mTLS 握手，设备端代码量约为 WS 的 1/3；
-- UDP 报文天然有边界 —— 一个数据报就是一个音频块，**不需要分片重组**；
-- ADPCM 块自带 predictor/index 头，**丢一块只损失 100ms 且不失步**，与 UDP 的丢包模型天然契合；
-  换成 PCM 反而会因为缺字节导致后续全部错位；
-- 端点已存在：首页头像上传早就跑在 Wi-Fi 上（真机 `http://192.168.5.4`），Wi-Fi 栈是已验证路径。
+- No HTTP Upgrade / mTLS handshake; device-side code is roughly 1/3 the size of WS;
+- UDP datagrams are naturally message-framed — one datagram is one audio block, **no fragment reassembly needed**;
+- Each ADPCM block carries its own predictor/index header, so **dropping one packet only loses 100ms without losing sync**, matching UDP's loss model naturally; switching to raw PCM would misalign all subsequent samples on missing bytes;
+- The endpoint already exists: home avatar upload already runs over Wi-Fi (real hardware `http://192.168.5.4`), so the Wi-Fi stack is a proven path.
 
 ---
 
-## 2. 角色与端口
+## 2. Roles and Ports
 
-| 端 | 角色 | 行为 |
+| Side | Role | Behavior |
 | --- | --- | --- |
-| companion（电脑） | 服务端 | `bind 0.0.0.0:33333`；每 **1000ms** 向 `255.255.255.255:33333` 广播 beacon |
-| 设备（ESP32-C3） | 客户端 | `bind 0.0.0.0:33333`（收 beacon）；学到电脑 IP 后向 `<pc_ip>:33333` 单播 |
+| Companion (PC) | Server | `bind 0.0.0.0:33333`; broadcasts a beacon to `255.255.255.255:33333` every **1000ms** |
+| Device (ESP32-C3) | Client | `bind 0.0.0.0:33333` (listen for beacon); after learning PC IP, unicasts to `<pc_ip>:33333` |
 
-端口常量：`VOICE_UDP_PORT = 33333`（双向同端口）。
+Port constant: `VOICE_UDP_PORT = 33333` (same port in both directions).
 
-- 设备**不广播**：它只需要听。
-- companion 由 `recvfrom` 的来源地址学出设备地址，因此不需要设备做任何宣告。
-- companion 收到 `type==0x03`（beacon）一律忽略 —— 那是自己广播出去的回环，不是设备发来的。
+- The device **does not broadcast**: it only listens.
+- The companion learns the device address from `recvfrom`'s source address, so the device needs no announcement protocol.
+- The companion ignores all received `type==0x03` (beacon) packets — those are loopbacks of its own broadcast, not traffic from the device.
 
 ---
 
-## 3. 报文格式
+## 3. Packet Format
 
 ```
-每个 UDP 数据报 = [1B type][payload]
+Each UDP datagram = [1B type][payload]
 ```
 
-| type | 方向 | payload | 总长（含 1B type） |
+| type | Direction | payload | Total length (incl. 1B type) |
 | --- | --- | --- | --- |
-| `0x01` AUDIO | 设备→电脑 | `[seq][0x80]` + 804B IMA ADPCM block | 807B |
-| `0x02` EVENT | 双向 | UTF-8 JSON 行（**含结尾 `\n`**） | ≤ 513B |
-| `0x03` BEACON | 电脑→设备 | UTF-8 JSON `{"v":1,"role":"pc","port":33333}` | ~40B |
-| `0x04` PING | 设备→电脑 | 空 | 1B |
+| `0x01` AUDIO | Device→PC | `[seq][0x80]` + 804B IMA ADPCM block | 807B |
+| `0x02` EVENT | Bidirectional | UTF-8 JSON line (**with trailing `\n`**) | ≤ 513B |
+| `0x03` BEACON | PC→Device | UTF-8 JSON `{"v":1,"role":"pc","port":33333}` | ~40B |
+| `0x04` PING | Device→PC | Empty | 1B |
 
-`0x04 PING` 是**纯判活**报文：设备在语音应用运行期间每 **2000ms** 发一发。
-它由 `udp_transport.py` 在读线程里直接消费（刷新设备地址与时刻），**不会派发到
-relay**，所以 relay 核心完全不知道它的存在。没有它，设备空闲（没在录音、没事件）
-时 companion 无法把"设备还在"和"设备退出了语音应用"区分开。
+`0x04 PING` is a **keepalive-only** packet: while the Voice app is running, the device sends one every **2000ms**.
+It is consumed directly in the `udp_transport.py` read thread (refreshing device address and timestamp) and **is not dispatched to `relay`**, so the relay core doesn't even know it exists. Without it, when the device is idle (not recording, no events), the companion cannot distinguish "device is still there" from "device exited the Voice app."
 
-### 3.1 为什么 AUDIO 仍保留 2B 分片帧头
+### 3.1 Why AUDIO Still Keeps the 2B Fragment Header
 
-BLE 时代帧头是 `[块序号][片序号|0x80 末片]`，用途是"片级丢失只损坏该块，后续块不失步"。
-UDP 下每块恒为**单片 + 末片**，帧头退化为 `[seq][0x80]`，但**保留它让 companion 的
-`reassemble_adpcm()` 一行都不用改** —— 它照旧按"新 seq + is_last"终结并解码。
-`seq` 每块 `++ mod 256`，重复/迟到块由 companion 现有的 `last_seq` 逻辑丢弃。
+In the BLE era, the header was `[block seq][frag seq | 0x80 last]`, so a lost fragment only damaged that block without desynchronizing later blocks.
+Under UDP, every block is always **single-fragment + last-fragment**, so the header degenerates to `[seq][0x80]`, **keeping it means not a single line of the companion's `reassemble_adpcm()` needs to change** — it still finalizes and decodes on "new seq + is_last."
+`seq` increments `mod 256` per block; duplicate or late blocks are dropped by the companion's existing `last_seq` logic.
 
-### 3.2 为什么 EVENT 带 `\n`
+### 3.2 Why EVENT Includes `\n`
 
-与 BLE 一致，companion 的 `reassemble_event()` 按 `\n` 切行，零改动。
+Matches BLE so the companion's `reassemble_event()` continues splitting lines on `\n` with zero changes.
 
 ---
 
-## 4. 发现与链路判定
+## 4. Discovery and Link State
 
 ```
-companion ──beacon(1s)──► 设备
-                             │ 记录 src_ip + 时刻
+companion ──beacon(1s)──► device
+                             │ record src_ip + timestamp
                              ▼
-                     首次/换 IP/距上次 >3s → 上行 device.hello
+                     first / IP changed / >3s since last → send device.hello
                              │
-设备 ──AUDIO/EVENT 单播──► companion（来源地址即设备地址）
+device ──AUDIO/EVENT unicast──► companion (source IP is device IP)
 ```
 
-| 状态 | 判定 |
+| State | Condition |
 | --- | --- |
-| `link_up` | 已学到对端 IP **且** 距最近一次收到对端报文 < `PEER_TIMEOUT_MS`(3000) |
-| `link_up == false` | UI 显示 OFFLINE 横幅、**PTT 禁止**（与 BLE「未订阅 EVENT」同语义） |
-| `connected` | 同 `link_up`（BLE 时代 connected 与 subscribed 是两态，UDP 下无此区分） |
+| `link_up` | Peer IP learned **and** time since last received peer packet < `PEER_TIMEOUT_MS` (3000) |
+| `link_up == false` | UI displays OFFLINE banner, **PTT disabled** (same semantics as BLE "EVENT not subscribed") |
+| `connected` | Same as `link_up` (BLE had separate connected vs. subscribed states; UDP does not) |
 
-设备侧对外接口与原 `ble_audio_*` 一一对应，`mode.c` / `app_voice.cc` 只需换函数名。
+The device-side public API maps 1:1 to the old `ble_audio_*` functions, so `mode.c` / `app_voice.cc` only needed renamed calls.
 
-### 4.1 怎么重连（设备全自动 / 电脑要手动重启）
+### 4.1 How Reconnection Works (Automatic on Device / Manual Restart on PC)
 
-**设备侧：全自动，没有任何按键或菜单。**
+**Device side: fully automatic, no buttons or menus.**
 
-- 语音应用运行期间 socket 一直 `bind 33333` 听 beacon（`udp_audio.c` 的 `rx_task`）。
-- 收到 beacon → 学到电脑 IP → 立即回一发 `device.hello`。日志：
-  `companion beacon 来自 192.168.x.x → link up`。
-- 电脑静默超过 `VOICE_UDP_PEER_TIMEOUT_MS`（3000 ms，= 3 个 beacon 周期）→ `link_up=false`
-  → UI 弹「与电脑断开，正在重连」横幅、**PTT 禁止**。
-- beacon 一恢复就自动续上：`peer_accept_beacon()` 发现"对端消失过又回来"
-  （间隔 > `PEER_STALE_US`，实际等于 3 s）会**再发一次 hello**，让 companion 重新学到设备地址。
-- 退出语音应用会清空对端记忆（`udp_audio_deinit()` 清 `s_peer_known`），下次进入重新发现。
+- While the Voice app is running, the socket stays bound to `33333` listening for beacons (`rx_task` in `udp_audio.c`).
+- On receiving a beacon → learns PC IP → immediately sends a `device.hello`. Log:
+  `companion beacon from 192.168.x.x → link up`.
+- If the PC stays silent past `VOICE_UDP_PEER_TIMEOUT_MS` (3000 ms = 3 beacon intervals) → `link_up=false`
+  → UI shows "Disconnected from PC, reconnecting" banner and **disables PTT**.
+- As soon as beacons resume, it reconnects automatically: `peer_accept_beacon()` detects that the peer disappeared and returned (gap > `PEER_STALE_US`, effectively 3 s) and **sends `hello` again** so the companion re-learns the device address.
+- Exiting the Voice app clears peer memory (`udp_audio_deinit()` clears `s_peer_known`), so the next entry rediscovers from scratch.
 
-**电脑侧：v1 不自动重连 —— 断开后必须重启 relay。**
+**PC side: v1 does not auto-reconnect — relay must be restarted after disconnect.**
 
-- `udp_transport.py` 类注释原文即为 *「Wi-Fi UDP 传输层(单设备;v1 不自动重连, 对齐 BLE 语义)」*。
-- 设备静默 `LINK_TIMEOUT`（6.0 s，= 3 个 PING 周期）→ 触发 `on_disconnect`
-  → `relay.py` 的 `_handle_disconnect()` 置 `_stop` 并给两个队列塞 stop
-  → `_drain()` 退出 → `run()` 的 `finally` 收束会话并 `t.disconnect()`
-  → **`run()` 返回，进程结束**。
-- 所以"重连"的动作 = **在电脑上重新跑一次** `python companion/relay.py`。
+- The `udp_transport.py` class docstring literally states *"Wi-Fi UDP transport layer (single device; v1 does not auto-reconnect, matching BLE semantics)."*
+- Device silent for `LINK_TIMEOUT` (6.0 s = 3 PING intervals) → triggers `on_disconnect`
+  → `_handle_disconnect()` in `relay.py` sets `_stop` and pushes stop markers to both queues
+  → `_drain()` exits → `run()`'s `finally` closes the session and calls `t.disconnect()`
+  → **`run()` returns and the process exits**.
+- So "reconnecting" means **running `python companion/relay.py` again on the PC**.
 
-电脑侧通道由 `companion/config.local.json` 决定：
+The PC-side channel is selected by `companion/config.local.json`:
 
 ```json
 { "channel": "wifi", "udp_port": "" }
 ```
 
-（`udp_port` 留空即用 33333。`relay.py` 的 `_build_transport()` 按此选 `UdpTransport`。）
+(Leaving `udp_port` empty uses `33333`. `_build_transport()` in `relay.py` selects `UdpTransport` based on this.)
 
-**连不上的三个前提**（任一不满足就永远 OFFLINE）：
+**Three prerequisites to connect** (if any fails, it stays OFFLINE forever):
 
-1. 设备与电脑**在同一子网**（接同一个路由器）；路由器不能开 **AP 隔离**。
-2. 电脑上 companion 正在运行，且 `channel` 为 `wifi`。
-3. Windows **防火墙放行入站 UDP 33333**（首次运行会弹窗，需点允许）。
+1. Device and PC are on the **same subnet** (same router); the router must not enable **AP isolation**.
+2. Companion is running on the PC with `channel` set to `wifi`.
+3. Windows **firewall allows inbound UDP 33333** (click Allow on the first-run prompt).
 
-**日志对照**：
+**Log reference**:
 
-| 现象 | 含义 |
+| Symptom | Meaning |
 | --- | --- |
-| `UDP 通道就绪(port 33333),等待 companion beacon` | 设备已在听，但还没听到电脑 |
-| `companion beacon 来自 192.168.x.x → link up` | 已重连成功 |
-| 只有第一行、一直不上来 | 电脑没在广播 / 不同网段 / 防火墙拦了 / AP 隔离 |
+| `UDP channel ready (port 33333), waiting for companion beacon` | Device is listening, has not heard the PC yet |
+| `companion beacon from 192.168.x.x → link up` | Reconnected successfully |
+| Stuck on the first line | PC isn't broadcasting / different subnet / blocked by firewall / AP isolation |
 
-> 实测踩过的坑：设备连 `ZTE-2302-5G` 拿到 `192.168.5.4`，而当时那台电脑唯一可路由地址是
-> `192.168.1.3`（以太网，Wi-Fi 网卡全部断开）→ 不同网段，beacon 根本到不了设备。
-> **电脑必须接到设备所在的同一个 Wi-Fi/路由器上**，不是"能上网"就行。
-
----
-
-## 5. 会话时序
-
-```
-设备                                          电脑 companion
- │  按住 UP → 本地提示音 → 开始采集
- │ ── EVENT voice.start(audio=ima_adpcm) ──►   开始 ASR 流
- │ ── AUDIO ×N（每 100ms 一块） ──────────►   逐块解码 → 喂火山 ASR
- │                                             └─ 中间结果 → 悬浮窗 / 下行 transcript
- │  松开 UP → drain 环 → voice.end
- │ ── EVENT voice.end ────────────────────►   发送 ASR 收尾
- │ ── EVENT status(drop=n) ───────────────►   与本地实收帧数对账
- │ ◄─ EVENT agent.status(done) ────────────   设备回 DONE
-```
-
-下行（电脑→设备）只有 `type=0x02` EVENT：`transcript` / `agent.status` /
-`agent.approval_request` / `time.set`，全部经 `app_protocol_parse()` 投事件，与 BLE 完全一致。
-热键转发器另有 `pc.status`（每秒一次的就绪心跳）与 `pc.ptt`（见 5.1）。
-
-### 5.1 电脑键盘按住热键开麦（`pc.ptt`，2026-11-21）
-
-在电脑上按住输入法热键，设备即开麦，把设备当成电脑麦克风；设备上键原用法不变。
-
-```
-电脑 companion                                 设备
- 按住热键满 0.2s（期间无其他键）
- ── {"type":"pc.ptt","active":true} ──►        READY 且 link_up 且 pc_ready → 开麦
-                                               ◄── voice.start + AUDIO ×N
- 按住期间每 0.5s 续期 active:true ─────►        刷新续期时刻
- 松开 ── active:false ×2 ─────────────►         关麦（排空）→ voice.end
-```
-
-- `active` 必须是 JSON 布尔，缺失/其他类型丢弃。
-- 设备 `APP_PC_PTT_TIMEOUT_MS`（1500 ms）收不到续期即自动关麦，防止关麦帧丢失或电脑程序卡死时麦克风常开。
-- 设备上键会话期间忽略 `pc.ptt`；电脑会话期间上键松开不打断。`pc.status` 未就绪或链路断开照常取消会话。
-- 达到 10 分钟上限后，须先收到 `active:false`（松开热键）才能再次开麦。
-- companion 默认 `pc_trigger=hotkey`：用户直接按住输入法热键，输入法由真实按键调起、松开即结束，companion 不注入（仅 hold 模式）。
-  可选 `pc_trigger=space`（全局钩子拦截长按空格，由 companion 注入热键），实测可靠性较差。设备侧协议两者相同。
+> Real-world pitfall encountered: the device connected to `ZTE-2302-5G` and got `192.168.5.4`, while the PC's only routable address at the time was `192.168.1.3` (Ethernet, with all Wi-Fi adapters disconnected) → different subnet, so beacons never reached the device.
+> **The PC must be on the same Wi-Fi/router as the device**, not merely "able to reach the internet."
 
 ---
 
-## 6. 丢包与对账
+## 5. Session Sequence
 
-- 每个音频数据报 = 一个 100ms 块；块自带 predictor/index 头 → **丢一块只损失该 100ms，后续不失步**。
-- companion 的 `_finalize_adpcm_block()` 已实现 miss 计数与"补零保节拍"，本改造**不改它**。
-- 设备端 `audio_streamer_take_drops()` 继续在 `voice.end` 后随 `status` 帧上报，双端对账口径不变。
-- 与 BLE 相比新增：UDP 无重传，**丢包率会真实反映在转写里**（BLE 靠链路层重传掩盖）。局域网内实测应接近 0。
+```
+Device                                          PC companion
+ │  Hold UP → local chime → start capture
+ │ ── EVENT voice.start(audio=ima_adpcm) ──►    start ASR stream
+ │ ── AUDIO ×N (1 block every 100ms) ──────►    decode per block → feed Volcengine ASR
+ │                                              └─ interim results → overlay / downlink transcript
+ │  Release UP → drain ring → voice.end
+ │ ── EVENT voice.end ─────────────────────►    send ASR finish
+ │ ── EVENT status(drop=n) ────────────────►    reconcile against locally received frame count
+ │ ◄─ EVENT agent.status(done) ────────────     device returns to DONE
+```
+
+Downlink (PC→device) carries only `type=0x02` EVENT messages: `transcript` / `agent.status` / `agent.approval_request` / `time.set`, all dispatched via `app_protocol_parse()`, identical to BLE.
+The hotkey forwarder also sends `pc.status` (1s readiness heartbeat) and `pc.ptt` (see 5.1).
+
+### 5.1 Hold PC Keyboard Hotkey to Open Mic (`pc.ptt`, 2026-11-21)
+
+Holding the input-method hotkey on the PC opens the device microphone so the device acts as a PC mic; holding the device's UP button retains its original behavior.
+
+```
+PC companion                                   Device
+ Hold hotkey for 0.2s (no other keys pressed)
+ ── {"type":"pc.ptt","active":true} ──►         READY and link_up and pc_ready → open mic
+                                                ◄── voice.start + AUDIO ×N
+ Keepalive active:true every 0.5s ────►         refresh lease timestamp
+ Release ── active:false ×2 ──────────►         close mic (drain) → voice.end
+```
+
+- `active` must be a JSON boolean; missing or other types are dropped.
+- If the device does not receive a renewal within `APP_PC_PTT_TIMEOUT_MS` (1500 ms), it automatically closes the mic so a lost stop frame or frozen PC app cannot leave the mic stuck open.
+- `pc.ptt` is ignored during a device-button session; releasing the device's UP button does not interrupt a PC-triggered session. If `pc.status` becomes not ready or the link drops, the session cancels as usual.
+- After hitting the 10-minute cap, `active:false` (releasing the hotkey) must be received before opening the mic again.
+- Companion defaults to `pc_trigger=hotkey`: the user holds the IME hotkey directly, so the IME is triggered by the real keypress and stops on release with no injection from companion (hold mode only).
+  Optional `pc_trigger=space` (global hook intercepts long-press Space and companion injects the hotkey) proved less reliable in testing. Device-side protocol is identical for both.
 
 ---
 
-## 7. 移除清单 / 不动清单
+## 6. Packet Loss and Reconciliation
 
-**移除**
+- Each audio datagram = one 100ms block; each block carries its own predictor/index header → **dropping one packet only loses that 100ms without losing sync**.
+- The companion's `_finalize_adpcm_block()` already implements miss counting and zero-fill pacing; this change **does not modify it**.
+- The device's `audio_streamer_take_drops()` continues reporting in the `status` frame after `voice.end`, preserving two-sided reconciliation.
+- New relative to BLE: UDP has no retransmits, so **packet loss shows up directly in transcription** (BLE hid it via link-layer retransmission). On a LAN, measured loss should be near 0.
 
-- `main/apps/voice/ble_audio.c` / `ble_audio.h`（747 行）+ `main/CMakeLists.txt` 中的条目与 `bt` 依赖
-- `app_voice.cc` 的 `suspend_wifi_driver()` / `resume_wifi_driver()`（进语音不再停 Wi-Fi）
-- `mode.c` 里的 USB 半成品分支（`mode_channel_up(USB)` 恒 false，从来不可用）
+---
 
-**不动**
+## 7. Removal List / Untouched List
+
+**Removed**
+
+- `main/apps/voice/ble_audio.c` / `ble_audio.h` (747 lines) + entry in `main/CMakeLists.txt` and `bt` dependency
+- `suspend_wifi_driver()` / `resume_wifi_driver()` in `app_voice.cc` (entering Voice no longer stops Wi-Fi)
+- Half-finished USB branch in `mode.c` (`mode_channel_up(USB)` was always false and never usable)
+
+**Untouched**
 
 - `app_protocol.c` / `audio_streamer.c` / `adpcm.c` / `app_state.c` / `app_ui.c` / `app_events.c`
-  —— 这些全是通道无关的，一行不改。
+  — all of these are transport-agnostic and were not modified.
 
 ---
 
-## 8. 未决 / 风险（需知悉）
+## 8. Open Issues / Risks (Good to Know)
 
-1. **局域网前提**：设备与电脑必须在同一子网。若路由器开了 **AP 隔离（client isolation）**，
-   广播到不了设备 → 永远 OFFLINE。家用路由器默认关闭该功能。
-2. **无加密、无鉴权**（⚠️ 本次唯一的**安全回退**）：BLE 时代靠配对加密防窃听与防注入；
-   UDP 明文且无身份校验 —— 同网段的任何主机都能伪造 beacon 让设备连过去，或伪造下行 JSON。
-   当前接受（个人设备 + 家用局域网）。若要收紧：beacon 带共享密钥，UDP 载荷加 HMAC。
-3. **首次运行需放行防火墙**：Windows 会拦截入站 UDP 33333，需在弹窗中允许（或手动加规则）。
-4. **单设备假设**：端口 33333 固定，同网关两套设备会冲突。本版按单设备设计。
-5. **待真机确认**：ESP32-C3 在 Wi-Fi 常驻 + LVGL + 音频采集并存时的堆余量
-   （原 BLE 方案靠 `esp_wifi_deinit()` 腾内存；现在 Wi-Fi 常驻，必须实测）。
+1. **LAN prerequisite**: Device and PC must be on the same subnet. If the router enables **AP isolation (client isolation)**, broadcasts never reach the device → permanently OFFLINE. Home routers disable this by default.
+2. **No encryption, no authentication** (⚠️ the sole **security regression** of this change): BLE used pairing encryption against eavesdropping and injection; UDP is plaintext with no identity verification — any host on the same subnet can spoof a beacon or inject downlink JSON. Currently accepted for a personal device on a home LAN. To harden later: include a shared key in the beacon and HMAC the UDP payload.
+3. **First-run firewall prompt**: Windows blocks inbound UDP 33333 until allowed in the popup (or added manually).
+4. **Single-device assumption**: Port 33333 is fixed, so two devices on the same gateway will conflict. This version is designed for a single device.
+5. **Needs hardware confirmation**: ESP32-C3 heap headroom with resident Wi-Fi + LVGL + audio capture running simultaneously (the old BLE design relied on `esp_wifi_deinit()` to free memory; now Wi-Fi stays up and must be measured).
 
 ---
 
-## 9. 实测结果（2026-09-12）
+## 9. Measured Results (2026-09-12)
 
-| 项 | 改造前 | 改造后 |
+| Item | Before | After |
 | --- | --- | --- |
-| 固件体积 | 3,108,096 B | **2,870,416 B（−232 KB）** |
-| app 分区剩余 | 26% | **32%** |
-| 传输层代码 | `ble_audio.c` 747 行 + `mode.c` 55 行 | `udp_audio.c` 348 行 + `mode.c` 56 行 |
-| ELF 里的 NimBLE 符号 | 存在 | **零**（`nm` 查不到 `ble_audio*` / `nimble_port*` / `ble_gap_*` / `ble_gatts*`） |
-| 进语音时的 Wi-Fi | `StopStation()` + `esp_wifi_deinit()` | **完全不动** |
+| Firmware size | 3,108,096 B | **2,870,416 B (−232 KB)** |
+| App partition free | 26% | **32%** |
+| Transport code | `ble_audio.c` 747 lines + `mode.c` 55 lines | `udp_audio.c` 348 lines + `mode.c` 56 lines |
+| NimBLE symbols in ELF | Present | **Zero** (`nm` finds no `ble_audio*` / `nimble_port*` / `ble_gap_*` / `ble_gatts*`) |
+| Wi-Fi when entering Voice | `StopStation()` + `esp_wifi_deinit()` | **Completely untouched** |
 
-编译：`BUILD_EXIT=0`（WSL + ESP-IDF 5.5.3）。
+Build: `BUILD_EXIT=0` (WSL + ESP-IDF 5.5.3).
 
-> 体积下降主要来自 `bt` 组件不再被链接 —— 光删源码不会掉 232KB，是整块 NimBLE 栈
-> 退出链接的结果。这也顺带说明：只要没人引用，`CONFIG_BT_ENABLED=y` 不会把代码带进固件。
+> The size drop came primarily from the `bt` component no longer being linked — simply deleting source files wouldn't save 232KB; the whole NimBLE stack dropped out of the link. This also shows that as long as nothing references it, `CONFIG_BT_ENABLED=y` does not pull code into the firmware.
 >
-> 更正一个此前的乐观估算：曾写"voice 4.4k 行 → ~1.5k 行"。实测 voice 目录（含头文件、
-> UI、状态机）仍有 4,865 行 —— 真正被砍掉的是传输层约 400 行与整个 NimBLE 依赖；
-> UI / 状态机 / 协议层本来就该留着，不该算进"可删"。
+> Correction to an earlier optimistic estimate: we previously wrote "voice 4.4k lines → ~1.5k lines." Measured size of the voice directory (including headers, UI, state machine) is still 4,865 lines — what was actually cut was ~400 lines of transport code and the NimBLE dependency; UI / state machine / protocol rightly stayed and shouldn't have been counted as removable.
 >
-> 后续清理（2026-09-12 复核）：§7 计划删除的 `ble_audio.c`(747) / `ble_audio.h`(128)
-> 当时仍留在工作区（未进 CMakeLists、无人 include），已确认删除。voice 目录随之
-> 4,865 → **3,991 行**（`_diag/elf_verify2.log`），固件体积与符号表均无变化
-> （`_diag/build_udp2.log`：仍是 `0x2bcc90` / 32% free）。
+> Follow-up cleanup (2026-09-12 re-check): `ble_audio.c` (747) / `ble_audio.h` (128), slated for removal in §7, were still sitting in the workspace (not in CMakeLists, not included anywhere) and have now been deleted. The voice directory dropped from 4,865 → **3,991 lines** (`_diag/elf_verify2.log`), with no change to firmware size or symbol table (`_diag/build_udp2.log`: still `0x2bcc90` / 32% free).

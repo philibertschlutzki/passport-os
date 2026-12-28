@@ -1,13 +1,13 @@
-# Passport OS · 中文说明
+# Passport OS · Documentation Overview
 
-**下载 AI Passport Studio 1.0.0 电脑伴侣** · [启动与配对](README.md#电脑伴侣-ai-passport-studio)
+**Download AI Passport Studio 1.0.0 Desktop Companion** · [Setup & Pairing](README.md#desktop-companion-ai-passport-studio)
 
-**[Windows 10/11 · 64 位](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-win64-portable.zip)**　|　**[Mac · Apple 芯片（测试版）](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-macOS-arm64.zip)**　|　**[Mac · Intel（测试版）](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-macOS-x86_64.zip)**
+**[Windows 10/11 · 64-bit](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-win64-portable.zip)**　|　**[Mac · Apple Silicon (Beta)](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-macOS-arm64.zip)**　|　**[Mac · Intel (Beta)](https://github.com/manchunx7-bit/passport-os/releases/download/studio-v1.0.0/AI-Passport-Studio-macOS-x86_64.zip)**
 
-Mac 用户打开苹果菜单 →「关于本机」。看到「芯片 Apple M…」选 Apple 芯片版，看到「处理器 Intel」选 Intel 版。安装电脑伴侣无需 Python 或刷机。
+Mac users: open the Apple menu → "About This Mac". Choose Apple Silicon if you see "Chip Apple M…", or Intel if you see "Processor Intel". Installing the desktop companion does not require Python or flashing.
 
-**[简体固件](https://github.com/manchunx7-bit/passport-os/releases/download/v0.2.0-rc.78/FoloToy-AI-Passport-v0.2.0-rc.78-app.bin) · [繁體韌體](https://github.com/manchunx7-bit/passport-os/releases/download/v0.2.0-rc.78/FoloToy-AI-Passport-v0.2.0-rc.78-zh-TW-app.bin) · [rc.78 升级说明](https://github.com/manchunx7-bit/passport-os/releases/tag/v0.2.0-rc.78)**
+**[Simplified Chinese Firmware](https://github.com/manchunx7-bit/passport-os/releases/download/v0.2.0-rc.78/FoloToy-AI-Passport-v0.2.0-rc.78-app.bin) · [Traditional Chinese Firmware](https://github.com/manchunx7-bit/passport-os/releases/download/v0.2.0-rc.78/FoloToy-AI-Passport-v0.2.0-rc.78-zh-TW-app.bin) · [rc.78 Upgrade Notes](https://github.com/manchunx7-bit/passport-os/releases/tag/v0.2.0-rc.78)**
 
-[阅读完整中文说明](README.md) · [English](docs/README.en.md)
+[Read Full README](README.md) · [English Docs](docs/README.en.md)
 
-应用清单、Muse 与 AI 随身语音项目地址、安装步骤和 DIY 开发入口均已集中到 [项目首页](README.md)。
+The app list, links to Muse and AI Voice Input, installation steps, and DIY developer entry points are all consolidated on the [project homepage](README.md).

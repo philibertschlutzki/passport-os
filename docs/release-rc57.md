@@ -1,47 +1,47 @@
-# Passport OS 0.2.0-rc.57 · 社区候选测试版
+# Passport OS 0.2.0-rc.57 · Community Release Candidate
 
-日期：2026-11-08。适用 ESP32-C3 / 8 MiB Flash 的 FoloToy AI Passport。此包尚未公开发布，等待维护者实机验收。
+Date: 2026-11-08. For FoloToy AI Passport (ESP32-C3 / 8 MiB Flash). This package has not been publicly released yet and awaits on-device acceptance testing by the maintainer.
 
-## 本版内容
+## Contents
 
-汇总当前维护源码：13 个应用卡片统一标题与图标、手机配网与名片、天气、电台、网易云音乐、小智和全局快捷对话、语音清单与重复提醒、AI 资讯、番茄钟与游戏等。保留三项待机优化：非音频前台熄屏串口 250 ms 轮询、小智熄屏表情 1 Hz、离线待机下次扫描至少 300 秒。版本由 rc.56 更新为 rc.57，用于区分本次公开配置候选构建。
+Consolidates the current maintained source: 13 app cards with unified titles and icons, phone provisioning and contact card, Weather, Radio, NetEase Cloud Music, Xiaozhi and global quick chat, voice lists and recurring reminders, AI News, Pomodoro, games, and more. Retains three standby optimizations: 250 ms serial polling when screen is off in non-audio foreground apps, 1 Hz Xiaozhi expression updates when screen is off, and at least 300 s before the next offline standby scan. Version bumped from rc.56 to rc.57 to distinguish this public-config candidate build.
 
-使用 PASSPORT_PUBLIC_RELEASE=ON 构建，Muse 默认代理为空；不携带维护者 Wi-Fi、个人资料、设备身份或设备整片备份。外部服务仍需用户自行配网、绑定或满足服务要求。
+Built with PASSPORT_PUBLIC_RELEASE=ON and an empty default Muse proxy; contains no maintainer Wi-Fi, personal profile, device identity, or full-flash device backup. External services still require users to configure networking, bind accounts, or meet service requirements on their own.
 
-## 包内文件
+## Package Files
 
-- `*-full.bin`：完整初始化镜像，烧录偏移 `0x0`。
-- `*-app.bin`：应用镜像，偏移 `0x10000`；仅适合同分区布局且明确要保留资料的升级。
-- `*-source.zip`：本包对应源码快照，含依赖锁文件。
-- `manifest.json`、`SHA256.txt`、`source-files.sha256.json`：镜像与源码校验。
-- `verification.json`：实际验证范围和结果。
+- `*-full.bin`: Full initialization image, flash offset `0x0`.
+- `*-app.bin`: Application image, offset `0x10000`; only suitable for data-preserving upgrades with the same partition layout.
+- `*-source.zip`: Source snapshot corresponding to this package, including dependency lockfiles.
+- `manifest.json`, `SHA256.txt`, `source-files.sha256.json`: Image and source checksums.
+- `verification.json`: Actual verification scope and results.
 
-## 全新安装
+## Clean Install
 
-**全片擦除会清除 Wi-Fi、绑定/配置、名片、提醒、清单和其他本地资料。先保存自己的备份。** ESP32-C3 硬件 eFuse/MAC 不属于可擦除 Flash 数据。
+**Full flash erase clears Wi-Fi, bindings/config, contact card, reminders, lists, and other local data. Save your own backup first.** ESP32-C3 hardware eFuse/MAC data is not erasable Flash data.
 
-安装 Python esptool 后，在命令行将 PORT 替换为实际串口，并在文件所在目录执行：
+After installing Python esptool, replace PORT with the actual serial port on the command line and run from the directory containing the files:
 
 ```text
 python -m esptool --chip esp32c3 --port PORT erase-flash
 python -m esptool --chip esp32c3 --port PORT write-flash 0x0 FoloToy-AI-Passport-v0.2.0-rc.57-full.bin
 ```
 
-首次启动会初始化存储并进入配网页。按屏幕提示连接设备热点并完成手机配网；具体热点名称以设备显示为准。首次初始化可能比正常重启慢。
+On first boot, the device initializes storage and enters the provisioning page. Follow the on-screen instructions to connect to the device hotspot and complete phone provisioning; use the exact hotspot name shown on the device. First-time initialization may be slower than a normal reboot.
 
-## 发布前人工检查
+## Pre-Release Manual Checklist
 
-- 首次配网、重启后自动联网、手机名片上传与显示。
-- 三键短按/长按、双击确定进入小智、熄屏唤醒与返回。
-- 真人麦克风提问、扬声器播放、小智退出后再次进入。
-- 电台与音乐播放/暂停/切换；Muse 与随身语音按实际服务测试。
-- 清单新增/修改/勾选、提醒到期、重复提醒以及重启持久化。
-- 游戏、番茄钟、设置页与多次应用切换。
+- First-time provisioning, auto-reconnect after reboot, phone contact card upload and display.
+- Short/long presses on all three buttons, double-click confirm to enter Xiaozhi, wake from screen-off, and back navigation.
+- Live microphone questions, speaker playback, exiting and re-entering Xiaozhi.
+- Radio and music play/pause/switch; test Muse and Pocket Voice against actual services.
+- Adding/editing/checking off lists, reminder firing, recurring reminders, and persistence across reboot.
+- Games, Pomodoro, settings page, and repeated app switching.
 
-## 已知验收边界
+## Known Acceptance Boundaries
 
-功耗和续航没有电流计 A/B 数据，不宣称节省比例。串口模拟按键不替代实体按键体验；首次启动检查不等于所有网络服务通过。长期运行、多日重复提醒和不同网络环境仍需实测。完整测试结果见 verification.json，人工实测通过后再决定社区发布。
+Power consumption and battery life have no ammeter A/B data, so no savings percentage is claimed. Serial-simulated button presses do not replace physical button feel; first-boot checks do not mean all network services passed. Long-term runtime, multi-day recurring reminders, and different network environments still require real-world testing. See verification.json for full test results; community release will be decided after manual testing passes.
 
-## 本次已完成验证
+## Verification Completed
 
-完整主机回归、发布配置全量构建、分区布局和 SRAM 预算通过。ESP32-C3 实机全片擦除后完整写入，8 MiB 读回与镜像加擦除区域逐字节一致；首次启动进入手机配网、堆完整性通过，观察 50 秒未检测到崩溃或看门狗错误。配网和云服务暂未配置，由维护者继续人工验收。
+Full host regression suite, release-config full build, partition layout, and SRAM budget passed. On real ESP32-C3 hardware, performed full-chip erase and full write; 8 MiB readback matched the image plus erased region byte-for-byte. First boot entered phone provisioning, heap integrity passed, and 50 s of observation showed no crashes or watchdog errors. Provisioning and cloud services are not yet configured and remain for manual acceptance by the maintainer.

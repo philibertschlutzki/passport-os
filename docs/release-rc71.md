@@ -1,40 +1,40 @@
-# Passport OS v0.2.0-rc.71 · QQ 音乐与小智点歌
+# Passport OS v0.2.0-rc.71 · QQ Music & Xiaozhi Song Requests
 
-本版新增 QQ 音乐应用。它与网易云音乐并列，设备可以直接登录、浏览和播放，不依赖电脑。小智也可以用语音打开 QQ 音乐并点歌。本说明涵盖 rc.64 之后的全部改动。
+This release adds the QQ Music app alongside NetEase Cloud Music. The device can log in, browse, and play directly without relying on a PC. Xiaozhi can also open QQ Music and play songs by voice. These notes cover all changes since rc.64.
 
-## QQ 音乐
+## QQ Music
 
-- 设备上用微信扫码登录 QQ 音乐，登录信息只保存在本机。
-- 首页有热门歌曲、流行榜、我喜欢、我的歌单、新歌首发、精选歌单和猜你喜欢。新歌首发可按地区筛选，我的歌单分「我创建的」和「我收藏的」。
-- 播放时显示滚动歌词。
-- 一首播完自动接着播：先从同一列表里随机挑没播过的歌，本页播完再取下一页。账号无权播放的歌会自动跳过。
-- 暂停很久后再继续，会自动换新的播放地址，从原位置接着播。
-- 网易云和 QQ 音乐在 Studio 总览里可以分别启用或隐藏。
+- Log in to QQ Music on the device by scanning a QR code with WeChat; login credentials are stored locally only.
+- Home menu includes Hot Songs, Pop Chart, Liked, My Playlists, New Releases, Featured Playlists, and Made For You. New Releases can be filtered by region; My Playlists splits into "Created" and "Saved".
+- Displays scrolling lyrics during playback.
+- Continuous auto-play: picks an unplayed track at random from the current list first, then fetches the next page when the page finishes. Tracks the account cannot play are skipped automatically.
+- Resuming after a long pause automatically refreshes the playback URL and continues from the previous position.
+- NetEase Cloud Music and QQ Music can be enabled or hidden independently in Studio Overview.
 
-## 小智语音
+## Xiaozhi Voice
 
-- 「打开QQ音乐」「打开网易云」直接打开对应应用。「打开音乐」打开最近用过的那个；如果它被隐藏了，就打开另一个。
-- 没有指明平台的点歌，交给最近用过的音乐应用。
-- QQ 音乐支持语音播放：歌名或「歌名+歌手」、热歌榜、流行榜、新歌、我喜欢、猜你喜欢，以及按名称播放自己的歌单。也可以要求随机播放，或者定时停止（例如「半小时后停」）。
-- 未登录时发出的 QQ 点歌请求，会在扫码登录成功后接着执行。
+- Saying "Open QQ Music" or "Open NetEase Cloud Music" opens that app directly. "Open Music" opens whichever was used most recently, or the other one if it is hidden.
+- Song requests without a specified platform go to the most recently used music app.
+- QQ Music voice playback supports song title or "song + artist", Hot Chart, Pop Chart, New Releases, Liked, Made For You, and your own playlists by name. You can also request shuffle or a sleep timer (e.g., "stop in half an hour").
+- QQ Music song requests made while logged out will automatically run once QR login succeeds.
 
-## 其他改进
+## Other Improvements
 
-- Wi-Fi 拿到地址后会检测能否上网。检测失败或疑似需要网页登录时，保留当前网络并在状态里提示；真正掉线后仍会重连原网络。
-- 亮屏时按键响应更快，首页、应用抽屉和音乐页按下时有即时反馈。
-- 播放时熄屏会暂停音量柱计算；网易云歌词获取有独立超时，不再拖慢起播。
-- 电脑伴侣 Studio：桌面宠物新增企鹅和兔子形象，五款桌宠改到屏幕右侧、可用鼠标互动；随身语音不再被其他软件占用麦克风误触发。
+- After obtaining a Wi-Fi IP, the device checks internet reachability. If the check fails or a captive portal is suspected, it keeps the current network and shows a status hint; after a real disconnect, it still reconnects to the original network.
+- Faster button response while the screen is awake, with immediate visual feedback on press in the home screen, app drawer, and music pages.
+- Pauses level-bar computation while the screen is off during playback; NetEase lyrics fetching uses an independent timeout so it no longer delays playback start.
+- Companion Studio: added penguin and rabbit desktop pet characters, moved all five pets to the right side of the screen with mouse interaction; Pocket Voice no longer falsely triggers when another app holds the microphone.
 
-## 已知限制
+## Known Limitations
 
-- QQ 音乐会员歌曲需要账号本身有播放权限。
-- 语音搜歌每次只取最匹配的前 4 首，然后接着播热歌榜。说「歌名+歌手」效果最好。
-- 在 QQ 音乐菜单里打开其他列表时，当前播放会停止。
-- 从电脑 Studio 推送到设备的 QQ 单曲不显示歌词，播完会单曲循环。
-- Wi-Fi 需要网页登录的网络（如酒店、商场）和断网场景尚未在现场实测。
+- QQ Music VIP tracks require an account with playback rights.
+- Voice search fetches only the top 4 matches per request and then continues with the Hot Chart. Saying "song + artist" works best.
+- Opening another list from the QQ Music menu stops current playback.
+- Single QQ Music tracks pushed from PC Studio do not display lyrics and loop the single track when finished.
+- Captive-portal Wi-Fi networks (e.g., hotels, malls) and real-world outage scenarios have not been field-tested yet.
 
-## 安装与校验
+## Installation and Verification
 
-目标设备为 8 MiB Flash 的 ESP32-C3，应用分区为 4 MiB。已有 Passport OS 设备使用包内的 `FoloToy-AI-Passport-v0.2.0-rc.71-app.bin`，写入地址为 `0x10000`，原有设置、登录和文件都会保留。完整初始化镜像名称以 `-full.bin` 结尾，供首次安装或整机恢复使用。操作步骤见源码中的 `docs/safe-flashing.zh_CN.md`。
+Target hardware is ESP32-C3 with 8 MiB Flash and a 4 MiB app partition. Existing Passport OS devices should use `FoloToy-AI-Passport-v0.2.0-rc.71-app.bin` written at `0x10000` to keep existing settings, logins, and files. The full initialization image ends in `-full.bin` and is for first-time installs or full device recovery. See `docs/safe-flashing.zh_CN.md` in the source archive for steps.
 
-包内 `verification.json` 记录本次验证范围，`manifest.json` 记录固件大小、应用分区余量及源码快照信息，`SHA256.txt` 可用于核对文件。
+`verification.json` records the verification scope, `manifest.json` records firmware size, app partition headroom, and source snapshot info, and `SHA256.txt` can be used to verify files.

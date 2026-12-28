@@ -1,16 +1,16 @@
 # Passport OS 0.2.0-rc.56
 
-本地私有候选，未发布、未烧录。
+Local private candidate, not released or flashed.
 
-## Muse 网络配置
+## Muse Network Configuration
 
-- 移除 Muse 的“出门用手机热点”配置项、NVS 路由规则和自动切换逻辑。
-- Muse 继续支持直连，以及手动填写电脑局域网代理 IP 和端口。
-- 网络诊断页只显示直连或电脑代理，首次配网使用的设备热点仍保留。
+- Removed the Muse "use phone hotspot when away" setting, NVS routing rules, and automatic switching logic.
+- Muse continues to support direct connection and manually entered computer LAN proxy IP and port.
+- The network diagnostics page now only shows direct connection or computer proxy; the device hotspot used for initial provisioning is retained.
 
-## 验证边界
+## Verification Scope
 
-- ESP-IDF 5.5.3 / ESP32-C3 public release 构建通过。
-- 固件布局、应用分区余量、SRAM 预算和 public defaults 校验通过。
-- 手机设置页 Muse 流程主机回归通过。
-- 本轮未烧录硬件，未做实机网络验收。
+- ESP-IDF 5.5.3 / ESP32-C3 public release build passed.
+- Firmware layout, app partition headroom, SRAM budget, and public defaults checks passed.
+- Host regression tests for the phone settings page Muse flow passed.
+- Not flashed to hardware in this round; no on-device network acceptance testing performed.

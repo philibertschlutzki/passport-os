@@ -1,121 +1,119 @@
-# 首页（个人主页）改造计划与交接文档
+# Home Page (Personal Dashboard) Redesign Plan & Handoff
 
-> 目标：给 Passport OS 增加"首页"应用，显示用户头像、姓名、个性签名、Codex 额度（积分）、日期、天气。
-> 核心约束：ESP32-C3 单核小内存（可用堆约 200~300KB），一切设计以稳定为先。
-> 交接状态：底层 5 个模块 + 第 5 节的 5.1~5.5 均已补齐（额度接口、app_home、Launcher 注册、
-> CMake、开机进首页）。
-> **尚未编译验证**：本机没有 ESP-IDF（历史构建在 WSL 的 `/opt/esp-idf` 完成，且 `wsl.exe`
-> 被安全策略拦截，无法代跑）。请在 WSL 中按第 5.6 节验证。
-> 与本文档的两处有意偏差记录在[第 7 节](#7-与本文档的偏差留痕)。
+> Goal: Add a "Home" app to Passport OS showing avatar, name, bio, Codex quota (tokens), date, and weather.
+> Core constraint: ESP32-C3 single-core low RAM (~200–300KB free heap); stability comes first in every design choice.
+> Handoff status: All 5 underlying modules + §5.1–§5.5 are complete (quota API, `app_home`, Launcher registration, CMake, boot to Home).
+> **Not yet build-verified**: No ESP-IDF on the original authoring machine (historical builds ran in WSL `/opt/esp-idf`, and `wsl.exe` was blocked by security policy). Verify inside WSL per §5.6.
+> Two intentional deviations from this doc are recorded in [§7](#7-deviations-from-this-doc).
 
 ---
 
-## 1. 硬件与框架关键事实（接手必读）
+## 1. Key Hardware & Framework Facts (Must-Read)
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 项目目录 | `F:/WORK/AI硬件/passport-os`（ESP-IDF ≥ 5.5.0，target=esp32c3） |
-| 屏幕 | ST7789P3 240×320 竖屏，LVGL 9，RGB565 |
-| Flash/分区 | 8MB：nvs 0x6000 / factory 4MB / cardid(nvs) / **storage(SPIFFS) 2MB @0x420000**（当前固件未用，首页头像将存这里） |
-| 应用框架 | `passport_app_t`（init/start/stop/on_key 四钩子），注册于 `main/launcher/app_registry.cc` 的 `s_apps[]` |
-| 应用切换 | `app_registry_switch_to()`：先切过渡屏→stop 旧应用（释放内存）→start 新应用。长按 OK 全局回 Launcher |
-| Launcher | 卡片轮播 UI；进应用时 `launcher_ui_hide()` 直接删除整个界面省内存。新应用必须遵守"stop 即删屏"模式（参考 `launcher/settings.cc`） |
-| Wi-Fi | `WifiManager::GetInstance()`：`IsConnected()/GetIpAddress()/GetRssi()/SetEventCallback()`（`components/esp-wifi-connect`） |
-| 颜色字节序 | LVGL 内部小端 RGB565，`esp_lvgl_port` `swap_bytes=true` 输出给 SPI。**网页端头像编码按小端发**（已按此实现） |
-| 串口命令 | u/d/o/l = 上/下/确定/长按确定；'1'-'5' = 直接切 App（radio..settings）。APP_ID_HOME=7 |
-| 控制台 | USB-Serial-JTAG（GPIO18/19），日志走这里 |
+| Project directory | `F:/WORK/AI硬件/passport-os` (ESP-IDF ≥ 5.5.0, target=`esp32c3`) |
+| Display | ST7789P3 240×320 portrait, LVGL 9, RGB565 |
+| Flash / partitions | 8MB: `nvs` 0x6000 / `factory` 4MB / `cardid` (nvs) / **`storage` (SPIFFS) 2MB @`0x420000`** (previously unused; Home avatar stored here) |
+| App framework | `passport_app_t` (`init`/`start`/`stop`/`on_key`), registered in `s_apps[]` in `main/launcher/app_registry.cc` |
+| App switching | `app_registry_switch_to()`: loads transition screen → stops old app (frees memory) → starts new app. Long-press OK globally returns to Launcher |
+| Launcher | Card carousel UI; `launcher_ui_hide()` deletes the entire UI to save RAM. New apps must follow the "delete screen on stop" pattern (see `launcher/settings.cc`) |
+| Wi-Fi | `WifiManager::GetInstance()`: `IsConnected()/GetIpAddress()/GetRssi()/SetEventCallback()` (`components/esp-wifi-connect`) |
+| Color byte order | LVGL internal little-endian RGB565, `esp_lvgl_port` `swap_bytes=true` out to SPI. **Web avatar encoder sends little-endian** (implemented accordingly) |
+| Serial commands | `u`/`d`/`o`/`l` = up / down / OK / long-press OK; `'1'-'5'` = jump straight to app (`radio..settings`). `APP_ID_HOME=7` |
+| Console | USB-Serial-JTAG (`GPIO18/19`), logs go here |
 
-### 中文字体（重要）
-- `radio_font`（16px 4bpp）：字形按固定字符串子集化，**只够 Launcher/设置自身 UI 用，不能显示用户自定义文本**。
-- `buddy_font_16`（`main/fonts/buddy_font_16.c`，16px 1bpp）：约 4360 个常用汉字 + 全角标点 + ASCII 全集，**首页所有动态文本都用它**。
-- 本次已重新生成该字库：补了"圳浏"、全角标点（！？：；—…""''《》～·￥）、ASCII 0x20-0x7E。文件已原位替换（1.3MB 源码，flash 代价极小）。
-- **2026-09-12**：该文件原属 `main/apps/codex/`，随 AI设备 模块移除迁到 `main/fonts/`（**迁移而非删除** —— 首页与收音机都依赖它）。声明统一在 `main/fonts/app_fonts.h`。
-- 如需再加字，重新生成命令（Node 24 已装，npx 可用）：
+### Chinese Fonts (Important)
+- `radio_font` (16px 4bpp): subsetted to fixed strings; **only enough for Launcher/Settings chrome, cannot render user-entered text**.
+- `buddy_font_16` (`main/fonts/buddy_font_16.c`, 16px 1bpp): ~4360 common CJK characters + full-width punctuation + full ASCII; **used for all dynamic text on Home**.
+- Regenerated to add `"圳浏"`, full-width punctuation, and ASCII `0x20-0x7E` (replaced in place; 1.3MB source, minimal flash cost).
+- **2026-09-12**: Originally lived in `main/apps/codex/`; moved to `main/fonts/` when AI Device was removed (**moved, not deleted** — both Home and Radio depend on it). Declared centrally in `main/fonts/app_fonts.h`.
+- Regeneration command if adding glyphs (Node 24 + `npx`):
   ```
   npx -y lv_font_conv@1.5.3 --no-compress --no-prefilter --no-kerning --bpp 1 --size 16 \
     --font managed_components/lvgl__lvgl/scripts/built_in_font/SourceHanSansSC-Normal.otf \
-    --range 0x20-0x7e --symbols "<原符号串+新字>" --format lvgl \
+    --range 0x20-0x7e --symbols "<existing symbols + new glyphs>" --format lvgl \
     --lv-font-name buddy_font_16 -o main/fonts/buddy_font_16.c
   ```
-  （原符号串在现有文件头部 Opts 注释里，直接复制追加即可）
+  (Copy the existing symbol string from the `Opts` comment at the top of the file and append.)
 
-### 时间
-- `main/apps/voice/time_sync.{c,h}`：时区存 NVS（tz_hour，默认 +8），`time_sync_tz_hour()` 读取。PC 端可通过 BLE/USB 校时（codex/voice 应用）。
-- **`time_sync_init()` 目前只有 voice 应用调用**（app_voice.cc:211）。首页模块自己调一次即可（幂等 NVS 读），已写入 app_home 规范。
+### Time
+- `main/apps/voice/time_sync.{c,h}`: stores timezone in NVS (`tz_hour`, default `+8`), read via `time_sync_tz_hour()`. PC can sync time over BLE/USB.
+- **`time_sync_init()` was previously called only by Voice** (`app_voice.cc:211`). Home calls it once too (idempotent NVS read).
 
-### Codex 额度数据链（现状，已验证）
-- PC 端 `codex-buddy/tools/windows_buddy_controller/background_bridge.py` 心跳带 `tokens` / `tokens_today` 字段（经 BLE 发给设备）。
-- 设备端 `buddy_protocol.c` 解析 → `buddy_state.c` 归约 → `app_codex.cc` 的静态 `s_codex_state`。
-- `buddy_ui_snapshot_t` 快照里有 `tokens`、`tokens_today` 字段（buddy_types.h）。
-- **缺一个对外读取函数**，需在 app_codex 里加（见第 5.1 节）。
+### Codex Quota Data Pipeline (Current State, Verified)
+- PC `codex-buddy/tools/windows_buddy_controller/background_bridge.py` heartbeat includes `tokens` / `tokens_today` (over BLE).
+- Device `buddy_protocol.c` parses → `buddy_state.c` reduces → static `s_codex_state` in `app_codex.cc`.
+- `buddy_ui_snapshot_t` holds `tokens` and `tokens_today` (`buddy_types.h`).
+- **Missing an external getter**, to be added in `app_codex` (see §5.1).
 
 ---
 
-## 2. 总体设计（小内存策略）
+## 2. Overall Design (Low-Memory Strategy)
 
-### 数据流
+### Data Flow
 ```
-手机浏览器（与设备同一 Wi-Fi）
-   │  打开 http://<设备IP>（上传模式期间）
-   │  ├─ 图片：浏览器端裁剪 64×64 + 编码小端 RGB565 → POST /api/avatar（8192B 裸字节流）
-   │  ├─ 城市：浏览器端调 open-meteo 地理编码得经纬度
-   │  └─ 姓名/签名/城市/经纬度：POST /api/profile (JSON)
+Phone browser (same Wi-Fi as device)
+   │  Open http://<device IP> (while upload mode is active)
+   │  ├─ Image: browser crops 64×64 + encodes little-endian RGB565 → POST /api/avatar (8192B raw stream)
+   │  ├─ City: browser queries Open-Meteo geocoding for lat/lon
+   │  └─ Name/bio/city/lat/lon: POST /api/profile (JSON)
    ▼
-设备（首页应用）
-   ├─ NVS "home_profile"：name/signature/city/lat/lon + 天气缓存 wtemp/wcode
-   ├─ SPIFFS /storage/avatar.bin：8192B 原始帧（tmp 流式写 + 原子改名）
-   ├─ SNTP ntp.aliyun.com（仅首页活跃时启动，停止即释放）
-   ├─ 天气：GET api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code（30 分钟一次）
-   └─ Codex 额度：读 codex 应用静态状态（应用互斥运行，无并发问题）
+Device (Home app)
+   ├─ NVS "home_profile": name/signature/city/lat/lon + weather cache wtemp/wcode
+   ├─ SPIFFS /storage/avatar.bin: 8192B raw frame (tmp stream write + atomic rename)
+   ├─ SNTP ntp.aliyun.com (starts only while Home is active, stops on exit)
+   ├─ Weather: GET api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code (every 30 min)
+   └─ Codex quota: reads static state from Codex app (mutually exclusive apps, no concurrency)
 ```
 
-### 内存守则（同事必须保持）
-1. **设备端零图片解码**：缩放/编码全在浏览器完成，设备只收 8192 定长字节。
-2. **网络服务全按需**：httpd 仅上传模式存在（用户按键开启，10 分钟自动关）；SNTP 仅首页活跃时跑；天气单次 GET，TLS 缓冲 1024/512。
-3. **stop 即清空**：UI 全删、任务退出 join、SNTP/上传服务停止（照抄 settings.cc + codex 停止模式）。
-4. **版本号代替轮询**：`home_profile_version()/home_weather_version()` 变化才刷新对应 UI 行。
-5. **临界区外做 IO**：home_profile 的 NVS/SPIFFS 写都在 portMUX 临界区外（单核 C3 临界区阻塞调度）。
-6. 栈预算：首页任务 4096；httpd 6144（已在代码里）。
+### Memory Rules (Must Be Preserved)
+1. **Zero image decoding on device**: resizing/encoding happens in the browser; device only receives fixed 8192B.
+2. **All network services on demand**: httpd runs only in upload mode (user-triggered, auto-closes after 10 min); SNTP runs only while Home is active; weather is a single GET with TLS buffers 1024/512.
+3. **Clear everything on `stop`**: delete entire UI, join exiting tasks, stop SNTP/upload server (matches `settings.cc` + Codex stop pattern).
+4. **Version counters instead of polling**: redraw UI rows only when `home_profile_version()` / `home_weather_version()` changes.
+5. **IO outside critical sections**: NVS/SPIFFS writes run outside `portMUX` critical sections (single-core C3 blocks scheduling).
+6. Stack budgets: Home task 4096; httpd 6144 (already in code).
 
 ---
 
-## 3. 已完成文件（编码完成，未编译）
+## 3. Completed Files (Coded, Not Yet Compiled)
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `main/apps/app_base.h` | 枚举追加 `APP_ID_HOME`（=7，APP_ID_COUNT 前） |
-| `main/apps/codex/buddy_font_16.c` | 重新生成：+圳浏 +全角标点 +ASCII（原位替换） |
-| `main/apps/home/home_profile.h/.c` | 资料 NVS 读写（portMUX 保护+版本号）；SPIFFS 惰性挂载（挂载失败才格式化一次）；头像 tmp 流式写 + 尺寸校验 + rename 原子替换；接口：`init/get/version/set_text/has_avatar/read_avatar/write_avatar_chunk`。容量：姓名 32B、签名 96B、城市 48B、经纬度 16B（UTF-8 含结尾 0，超长拒绝不截断） |
-| `main/apps/home/home_clock.h/.c` | SNTP 启停（幂等）；`home_clock_valid()`（epoch>2023 判有效）；`format_time/date/weekday`（时区用 `time_sync_tz_hour()`） |
-| `main/apps/home/home_weather.h/.c` | Open-Meteo 拉取（esp_http_client open/read 小响应模式，TLS 用 cert bundle）；cJSON 解析；NVS 缓存（无网开机显示上次天气）；WMO 码→中文短语映射（所有短语字形已验证在 buddy_font_16 内） |
-| `main/apps/home/home_upload.h/.cc` | 按需 httpd（GET / 页面、GET/POST /api/profile、POST /api/avatar 512B 分块流式写）；内嵌网页：浏览器 canvas 中心裁剪 64×64 → 小端 RGB565 → fetch 上传；城市定位调 open-meteo 地理编码（走手机网络）；URL 从 `WifiManager::GetIpAddress()` 取 |
+| `main/apps/app_base.h` | Appended `APP_ID_HOME` (=7, before `APP_ID_COUNT`) |
+| `main/apps/codex/buddy_font_16.c` | Regenerated with added glyphs, full-width punctuation, and ASCII |
+| `main/apps/home/home_profile.h/.c` | NVS profile R/W (`portMUX` + version counter); lazy SPIFFS mount (format once only if mount fails); avatar tmp streaming write + size check + atomic rename; API: `init/get/version/set_text/has_avatar/read_avatar/write_avatar_chunk`. Limits: name 32B, bio 96B, city 48B, lat/lon 16B (UTF-8 incl. NUL, rejects oversize rather than truncating) |
+| `main/apps/home/home_clock.h/.c` | Idempotent SNTP start/stop; `home_clock_valid()` (epoch > 2023); `format_time/date/weekday` (uses `time_sync_tz_hour()`) |
+| `main/apps/home/home_weather.h/.c` | Open-Meteo fetch (`esp_http_client` open/read small-response mode, TLS cert bundle); cJSON parse; NVS cache (shows last weather offline); WMO code→short text mapping (all glyphs verified in `buddy_font_16`) |
+| `main/apps/home/home_upload.h/.cc` | On-demand httpd (`GET /`, `GET/POST /api/profile`, `POST /api/avatar` 512B chunked stream write); embedded webpage with browser canvas center-crop 64×64 → little-endian RGB565 → fetch upload; Open-Meteo geocoding on phone network; URL from `WifiManager::GetIpAddress()` |
 
-注意事项（编译时可能要处理的点）：
-- `main/CMakeLists.txt` 的 REQUIRES **缺 `esp_http_server`**，必须加（home_upload 用）。
-- `home_clock.c` include 的 `esp_sntp.h` 由 lwip 提供，通常经 esp_wifi 传递可见；若报找不到，REQUIRES 加 `lwip`。
-- `home_weather.c` 的 `esp_crt_bundle.h` 由 mbedtls 提供（REQUIRES 已有 mbedtls）。
-- 网页校验用"度"字显示温度前，先确认在字库内（大概率在；不在就改"26C"）。
-
----
-
-## 4. 上传模式交互（已定设计）
-
-- 首页按 **OK** = 开启上传模式：屏幕显示 `http://<IP>`，手机连同一 Wi-Fi 打开即配置页；10 分钟无操作自动关服务，再按 OK 手动关。
-- 网页保存/上传成功 → 设备端版本号自增 → 首页界面**实时刷新**（无需退出）。
+Compile notes to watch for:
+- `main/CMakeLists.txt` `REQUIRES` **lacks `esp_http_server`** — must be added for `home_upload`.
+- `esp_sntp.h` in `home_clock.c` comes from `lwip` (usually transitive via `esp_wifi`); add `lwip` explicitly if missing.
+- `esp_crt_bundle.h` in `home_weather.c` comes from `mbedtls` (already required).
+- Verify the degree character glyph exists before rendering temperature (otherwise fall back to `"26C"`).
 
 ---
 
-## 5. 剩余工作（按序执行）
+## 4. Upload Mode Interaction (Finalized Design)
 
-### 5.1 codex 额度读取接口（app_codex.cc/.h）
+- Pressing **OK** on Home enables upload mode: screen shows `http://<IP>`; connect phone on the same Wi-Fi to open config page; auto-closes after 10 min idle, or press OK again to close manually.
+- Web save/upload increments device version counter → Home UI **refreshes live** without exiting.
+
+---
+
+## 5. Remaining Work (In Order)
+
+### 5.1 Codex Quota Getter (`app_codex.cc/.h`)
 ```c
-// app_codex.h 追加:
-// 返回 false 表示 Codex 应用本会话未运行过（首页显示 "--"）
+// Append to app_codex.h:
+// Returns false if Codex app has not run this session (Home displays "--")
 bool codex_app_get_usage(uint64_t *tokens_today, uint64_t *tokens_total);
 
-// app_codex.cc 实现:
+// Implementation in app_codex.cc:
 bool codex_app_get_usage(uint64_t *today, uint64_t *total) {
-    static bool s_ready = false;           // 在 codex_app_start 里置 true
+    static bool s_ready = false;           // set true inside codex_app_start
     if (!s_ready) { if(today)*today=0; if(total)*total=0; return false; }
     buddy_ui_snapshot_t snap;
     buddy_state_snapshot(&s_codex_state, &snap);
@@ -124,294 +122,233 @@ bool codex_app_get_usage(uint64_t *today, uint64_t *total) {
     return true;
 }
 ```
-并发安全性说明：应用经 registry 互斥运行（切首页前 codex 必已 stop），快照读无竞态。
+Thread safety: apps are mutually exclusive via registry (Codex stops before Home starts), so snapshot reads have no race.
 
-### 5.2 app_home.cc（核心 UI，参考 settings.cc 结构）
-新建 `main/apps/home/app_home.cc` + `app_home.h`（导出 `g_home_app`）。规格：
+### 5.2 `app_home.cc` (Core UI, modeled on `settings.cc`)
+Create `main/apps/home/app_home.cc` + `app_home.h` (exporting `g_home_app`):
 
-**静态资源**
-- `static uint8_t s_avatar_buf[8192];`（静态分配，避免碎片）
+**Static resources**
+- `static uint8_t s_avatar_buf[8192];` (static allocation avoids fragmentation)
 - `static lv_img_dsc_t s_avatar_dsc = { .header = {.w=64,.h=64,.cf=LV_IMG_CF_TRUE_COLOR}, .data = s_avatar_buf, .data_size = 8192 };`
 - `LV_FONT_DECLARE(buddy_font_16);`
-- 配色沿用系统：bg 0x0A0F14 / 卡片 0x121B22 / 边 0x22323D / 字 0xF0F4F8 / 弱 0x7E92A2 / 强调 0xFFB74D。
+- System palette: bg `0x0A0F14` / card `0x121B22` / border `0x22323D` / text `0xF0F4F8` / muted `0x7E92A2` / accent `0xFFB74D`.
 
-**布局（240×320）**
+**Layout (240×320)**
 ```
-y8    左: "09月12日 周六" (buddy16)     右: 电量百分比 (montserrat_14，可选)
-y40   头像 64×64 (24,40)；右侧 x100: 姓名 y44 (buddy16)、签名 y72 单行省略号(LV_LABEL_LONG_DOT)
-y130  大时钟 "12:34" 居中 (montserrat_20；未校时 "--:--")
-y168  天气行 居中 (buddy16): "上海 多云 26度"；无城市显示 "设置城市后显示天气"
-y210  Codex 卡片 208×34: 左 "Codex 积分" 右数值（≥1万 显示 "x.x万"）
-y252  状态行: 上传模式时显示 URL(montserrat_14)；平时显示 Wi-Fi/离线提示
-y300  底部提示 (buddy16): "上:刷新 下:详情 确:上传"
+y8    Left: "09/12 Sat" (buddy16)       Right: battery % (montserrat_14, optional)
+y40   Avatar 64×64 (24,40); right x100: name y44 (buddy16), bio y72 single-line ellipsis (LV_LABEL_LONG_DOT)
+y130  Large clock "12:34" centered (montserrat_20; "--:--" before sync)
+y168  Weather line centered (buddy16): "Shanghai Cloudy 26°"; if no city, "Set city for weather"
+y210  Codex card 208×34: left "Codex Tokens", right value (≥10k shown as "x.x万")
+y252  Status line: URL (montserrat_14) in upload mode; otherwise Wi-Fi/offline hint
+y300  Bottom hint (buddy16): "Up:Refresh Down:Details OK:Upload"
 ```
-无头像时：`memset(s_avatar_buf, 深色填充)` + 上叠 2 个 lv_obj 画人形剪影（圆头+半圆肩），不增加图片资源。
+When no avatar is set: dark-fill `s_avatar_buf` + overlay 2 `lv_obj` shapes for a silhouette (no extra image asset).
 
-**后台任务**（xTaskCreate 4096 栈，优先级 4，1s 循环）
-- 每秒：`home_clock_format_*` 刷新时钟/日期（字符串没变就不 set，LVGL 内部会 diff）
-- `home_profile_version()` 变了：先在**不持 LVGL 锁**时 `home_profile_read_avatar(s_avatar_buf)`，再持锁 invalidate
-- `home_weather_version()` 变了：刷新天气行
-- 天气刷新调度：启动 15s 后首次，之后 1800s 一次；`WifiManager::IsConnected()` 才发起；HTTP 阻塞在本任务里可接受（2~8s）
-- Wi-Fi 就绪 → `home_clock_start()`；断开 → `home_clock_stop()`
-- 上传模式 10 分钟超时自动 `home_upload_stop()` 并刷新状态行
+**Background task** (`xTaskCreate`, 4096 stack, priority 4, 1s loop)
+- Every second: format clock/date via `home_clock_format_*`
+- On `home_profile_version()` change: read avatar (`home_profile_read_avatar(s_avatar_buf)`) **without holding LVGL lock**, then lock & invalidate
+- On `home_weather_version()` change: refresh weather line
+- Weather schedule: first fetch 15s after start, then every 1800s; only if `WifiManager::IsConnected()` (2–8s blocking HTTP acceptable in this task)
+- Wi-Fi ready → `home_clock_start()`; disconnect → `home_clock_stop()`
+- Auto-call `home_upload_stop()` after 10-minute upload timeout
 
-**按键**（on_key，只处理 BTN_EVT_CLICK；长按 OK 由 registry 全局接管）
-- UP：立即重载头像/资料 + 触发一次天气刷新
-- DOWN：底部详情行在"Codex 今日/累计"与"天气码+缓存时间"间切换
-- OK：切换上传模式（开：`home_upload_start()` + 显示 URL；关：`home_upload_stop()`）
+**Buttons** (`on_key`, `BTN_EVT_CLICK` only; long-press OK owned globally by registry)
+- UP: immediately reload avatar/profile + trigger weather refresh
+- DOWN: toggle bottom detail row between "Codex today/total" and "weather code + cache time"
+- OK: toggle upload mode (`home_upload_start()` / `home_upload_stop()`)
 
-**生命周期**
-- `init()`：`home_profile_init(); home_weather_init(); time_sync_init();`（幂等）
-- `start()`：建 UI → 启任务
-- `stop()`：停任务（atomic flag + 等 handle 清空）→ `home_upload_stop()` → `home_clock_stop()` → 删屏
-- `g_home_app`：`.id=APP_ID_HOME, .name="首页", .tag="Wi-Fi", .theme_color=0xFFB74D`
+**Lifecycle**
+- `init()`: `home_profile_init(); home_weather_init(); time_sync_init();` (idempotent)
+- `start()`: build UI → start task
+- `stop()`: stop task (atomic flag + wait for handle null) → `home_upload_stop()` → `home_clock_stop()` → delete screen
+- `g_home_app`: `.id=APP_ID_HOME, .name="Home", .tag="Wi-Fi", .theme_color=0xFFB74D`
 
-### 5.3 Launcher 注册（launcher.cc）
-- `extern const passport_app_t g_home_app;` + 加进 `s_apps[]`（**放最前**，轮播首卡即首页）
-- `app_chinese_name()` 加 `case APP_ID_HOME: return "首页";`（"首页"两字已在 radio_font 字库内，已验证）
-- `draw_app_icon()` 加 APP_ID_HOME 几何图标（小房子）：三段递减矩形当屋顶 (16,30,56,8)/(22,22,44,8)/(30,14,28,8) r2 + 屋身 (20,38,48,32) r4 + 门 (44,48,12,22) r2 + 窗 (32,44,8,8) r4
-- kMaxApps=8，加完共 7 卡，不用改
+### 5.3 Launcher Registration (`launcher.cc`)
+- `extern const passport_app_t g_home_app;` + add to `s_apps[]` (**first**, making it the default carousel card)
+- Add `case APP_ID_HOME: return "Home";` in `app_chinese_name()` (glyphs verified in `radio_font`)
+- Add geometric house icon in `draw_app_icon()` for `APP_ID_HOME`: 3 roof rects `(16,30,56,8)/(22,22,44,8)/(30,14,28,8)` r2 + body `(20,38,48,32)` r4 + door `(44,48,12,22)` r2 + window `(32,44,8,8)` r4
+- `kMaxApps=8`; total is 7 cards, no limit bump needed
 
-### 5.4 CMakeLists（main/CMakeLists.txt）
-- SRCS 追加：`apps/home/home_profile.c`、`apps/home/home_clock.c`、`apps/home/home_weather.c`、`apps/home/home_upload.cc`、`apps/home/app_home.cc`
-- INCLUDE_DIRS 追加 `"apps/home"`
-- REQUIRES 追加 `esp_http_server`（必要时 `lwip`）
+### 5.4 CMakeLists (`main/CMakeLists.txt`)
+- `SRCS`: append `apps/home/home_profile.c`, `apps/home/home_clock.c`, `apps/home/home_weather.c`, `apps/home/home_upload.cc`, `apps/home/app_home.cc`
+- `INCLUDE_DIRS`: append `"apps/home"`
+- `REQUIRES`: append `esp_http_server` (and `lwip` if needed)
 
-### 5.5 main.cc 开机进首页
-- `app_registry_init();` 之后加 `app_registry_switch_to(APP_ID_HOME);`
-- 可选：serial_cmd_task 里 '6'/'7' 映射到 APP_ID_HOME 方便调试
+### 5.5 Boot to Home in `main.cc`
+- After `app_registry_init();`, add `app_registry_switch_to(APP_ID_HOME);`
+- Optional: map `'6'`/`'7'` in `serial_cmd_task` to `APP_ID_HOME` for debugging
 
-### 5.6 验证清单
-1. `idf.py -B build build`（先处理第 3 节注意事项的编译问题）
-2. 烧录后串口看：`home_profile`/`home_clock`/`home_upload` 日志、registry 的 "Free heap after app stop" 行
-3. 功能：未配置时占位显示 → 手机上传头像/资料 → 实时刷新 → 断电重启资料仍在 → Wi-Fi 下日期/天气出现 → Codex 连过后积分显示 → 长按 OK 回 Launcher、从首页卡片再进（内存回收正常，反复切换 10 次无泄漏迹象）
-4. 压力：上传模式中断网/中途中断上传（旧头像应完好）；SPIFFS 首次挂载失败自动格式化一次后可用
+### 5.6 Verification Checklist
+1. `idf.py -B build build` (address compile notes from §3 first)
+2. Check serial logs after flashing: `home_profile`/`home_clock`/`home_upload` and registry's `"Free heap after app stop"`
+3. Functional: placeholder when unconfigured → mobile avatar/profile upload → live refresh → persists across power cycle → date/weather appear on Wi-Fi → Codex quota appears after connecting → long-press OK returns to Launcher and re-enter cleanly (repeat ×10, no heap leak)
+4. Stress: drop Wi-Fi or abort upload midway (old avatar intact); SPIFFS formats once on first mount failure then works
 
 ---
 
-## 8. 交互模型变更：首页从「一张卡」改为「底座」（2026-09-12）
+## 8. Interaction Model Change: Home From "One Card" to "Base Layer" (2026-09-12)
 
-原实现里首页是 Launcher 轮播的 7 张卡之一。已改为**首页是底座，应用板块是它的下一层**：
+Home originally sat inside Launcher's 7-card carousel. It is now the **base layer, with the app drawer one level below**:
 
 ```
-        ┌── 首页(APP_ID_HOME,底座)──┐
-        │   OK 短按 ↓               │
-        │   应用板块(Launcher,6 卡)  │
-        └──────────────────────────┘
-   长按 OK：从任何界面（含应用板块）→ 回首页
+        ┌── Home (APP_ID_HOME, base) ──┐
+        │   OK short-press ↓           │
+        │   App Drawer (Launcher, 6)   │
+        └──────────────────────────────┘
+   Long-press OK: from any screen (incl. drawer) → back to Home
 ```
 
-改动点：
+Changes:
 
-| 文件 | 改动 |
+| File | Change |
 |---|---|
-| `app_registry.cc` | `s_apps[]` 移除 `g_home_app`（轮播 7→6 卡） |
-| `app_registry.cc` | **`get_by_id()` 加 `APP_ID_HOME` 特判** —— 首页不在 `s_apps[]` 里，没有这个特判 `switch_to(APP_ID_HOME)` 会找不到实例而黑屏（这是本次最容易踩的坑） |
-| `app_registry.cc` | 长按 OK 拦截条件从 `!= APP_ID_LAUNCHER` 改为 `!= APP_ID_HOME`，应用板块也纳入拦截 |
-| `app_home.cc` | OK 短按 → `app_registry_switch_to(APP_ID_LAUNCHER)`；**长按下键** → 上传模式开关 |
-| `app_home.cc` / `launcher.cc` | 底部提示改两行，说明新键位与返回方式 |
-| `main.cc` | 串口调试键加 `k` = 长按下键（否则无法脱离真机按键验证上传模式） |
+| `app_registry.cc` | Removed `g_home_app` from `s_apps[]` (carousel 7→6 cards) |
+| `app_registry.cc` | **Added `APP_ID_HOME` special case in `get_by_id()`** — without it, `switch_to(APP_ID_HOME)` fails to find the instance and shows a black screen |
+| `app_registry.cc` | Changed long-press OK guard from `!= APP_ID_LAUNCHER` to `!= APP_ID_HOME`, capturing the drawer too |
+| `app_home.cc` | OK short-press → `app_registry_switch_to(APP_ID_LAUNCHER)`; **long-press DOWN** → upload mode toggle |
+| `app_home.cc` / `launcher.cc` | Two-line bottom hint documenting the new keys and return gesture |
+| `main.cc` | Added serial key `'k'` = long-press DOWN (needed to test upload mode without physical buttons) |
 
-键位约定：遵循项目既定的「同一颗键只放单击 + 长按」规则，不用双击。
-首页：上=刷新、下=详情切换、长按下=上传模式、确定=应用板块。
+Key rule: follows the project convention of "one key = single-click + long-press only," no double-click.
+Home: UP=refresh, DOWN=cycle details, long-press DOWN=upload mode, OK=app drawer.
 
-## 7. 与本文档的偏差（留痕）
+## 7. Deviations from This Doc
 
-1. **首页任务栈 6144，而非第 2 节的 4096。** 该任务内会跑 `home_weather_refresh()`
-   的 HTTPS，mbedTLS 握手调用链在 4KB 栈上有溢出风险。多花 2KB 换不崩溃。
-   若后续把天气挪到独立任务，可以降回 4096。
-2. **`buddy_font_16` 声明包了 `extern "C"`。** 第 1 节只写了 `LV_FONT_DECLARE(...)`，
-   但 `buddy_font_16.c` 是 C 文件且没有 `extern "C"` 保护，从 `app_home.cc`(C++)
-   按 C++ 链接找符号有风险，已显式包裹。
-3. **REQUIRES 额外加了 `spiffs` 与 `lwip`。** 第 3 节只提到 `esp_http_server`：
-   `home_profile.c` 用 `esp_spiffs.h`，`home_clock.c` 用 `esp_sntp.h`(由 lwip 提供)。
-4. **天气行与状态行强制单行省略（`LV_LABEL_LONG_DOT`）。** 城市名最长 47 字节，
-   默认换行模式会顶破布局压到下面的 Codex 卡片。
-5. **天气文本缓冲 96 字节**（非 40）：最坏情况 47(城市)+1+15(天气短语)+6(温度) 会溢出。
-6. `home_start()` 在持 LVGL 锁**之前**读完资料和头像——SPIFFS 首次挂载可达几十毫秒。
+1. **Home task stack is 6144, not 4096.** It runs HTTPS for `home_weather_refresh()`; mbedTLS handshakes risk overflowing 4KB. Can shrink back to 4096 if weather moves to its own task.
+2. **`buddy_font_16` wrapped in `extern "C"`.** `buddy_font_16.c` is C with no C++ guard; explicit wrapping avoids linkage mismatches in `app_home.cc`.
+3. **Added `spiffs` and `lwip` to `REQUIRES`.** Needed for `esp_spiffs.h` (`home_profile.c`) and `esp_sntp.h` (`home_clock.c`).
+4. **Weather and status lines force single-line ellipsis (`LV_LABEL_LONG_DOT`).** City names up to 47 bytes would otherwise wrap onto the Codex card below.
+5. **Weather text buffer is 96 bytes** (not 40): worst case 47 (city) + 1 + 15 (phrase) + 6 (temp) would overflow.
+6. `home_start()` loads profile and avatar **before** taking the LVGL lock — first SPIFFS mount can take tens of milliseconds.
 
-## 6. 已知风险
-- Codex 积分只有 PC 端 background bridge 连过 BLE 才有值；否则显示"--"是预期行为。
-- 天气走 HTTPS（cert bundle 全量已开），C3 上 TLS 峰值约占 40~60KB 堆，仅首页任务内瞬态发生；如仍紧张可把 buffer_size 降到 512。
-- open-meteo 国内可达性一般尚可；失败保留上次缓存显示，不重试风暴（30 分钟后自然重试）。
-- 头像 8192B 静态缓冲常驻 .bss——如改堆分配，务必 stop 时 free 并置空指针。
+## 6. Known Risks
+- Codex tokens only populate after the PC background bridge connects over BLE; `"--"` otherwise is expected.
+- Weather uses HTTPS (full cert bundle enabled); TLS peak takes ~40–60KB heap transiently on C3. Lower `buffer_size` to 512 if tight.
+- Open-Meteo reachability from mainland China varies; failures retain the last cached value and retry naturally after 30 minutes (no retry storm).
+- The 8192B static avatar buffer lives in `.bss` — if moved to heap, always free and null it on `stop`.
 
-## 9. 首页视觉改版（2026-09-12）
+## 9. Home Visual Redesign (2026-09-12)
 
-第一版首页能用，但排版是"表单堆叠"：y 坐标 8/40/130/168/210/252 是随手填的，
-间距 32→90→38→42 忽疏忽密；只有 Codex 一张卡片有背景，其它全是裸灰字，
-缺乏统一语言。改版目标：确立视觉重心 + 统一卡片语言 + 拉开字重层次。
+The first version worked, but read like stacked form rows: arbitrary y coordinates (`8/40/130/168/210/252`), uneven gaps (`32→90→38→42`), and only the Codex card had a background. The redesign established visual focus, unified card language, and clear hierarchy.
 
-### 版式（240×320）
+### Layout (240×320)
 
-| 区块 | y 区间 | 内容 |
+| Section | y range | Contents |
 | --- | --- | --- |
-| 状态栏 | 0–28 | 日期、Wi-Fi 状态圆点、迷你电池（外框 + 按 SOC 伸缩的内条 + 百分比） |
-| 身份卡 | 32–116 | 强调色底框 + 64×64 头像（无头像时人形剪影）、姓名、签名 |
-| **大时钟** | 120–192 | 48px 时 / 冒号 / 分，三段 flex 居中，冒号每秒呼吸 |
-| 天气行 | 192–216 | 城市(弱) + 天气短语(次) + 温度(强调色 20px) |
-| Codex 双卡 | 226–282 | 「今日」「累计」两张 104×56 同风格统计卡 |
-| 底部行 | 290–312 | 三态轮换（下键）：操作提示 / 上传提示 / IP + 天气码 |
+| Status bar | 0–28 | Date, Wi-Fi status dot, mini battery (outline + SOC fill bar + %) |
+| Identity card | 32–116 | Accent-bordered frame + 64×64 avatar (silhouette fallback), name, bio |
+| **Large clock** | 120–192 | 48px HH / colon / MM, 3-part flex centered, colon breathes every second |
+| Weather row | 192–216 | City (muted) + phrase (secondary) + temperature (accent 20px) |
+| Codex twin cards | 226–282 | "Today" and "Total" 104×56 stat cards |
+| Bottom row | 290–312 | 3-state cycle (DOWN): action hint / upload hint / IP + weather code |
 
-### 关键改动
+### Key Changes
 
-1. **启用 `CONFIG_LV_FONT_MONTSERRAT_48`**（`sdkconfig.defaults` 与 `sdkconfig` 同步改）。
-   大时钟是整个改版的支点——此前最大只有 montserrat_20，时间字太小撑不起版面。
-   字模约 100KB 落在 flash 的 `.rodata`，经 MMU 直接映射，**不占 SRAM**（实测
-   改版后空闲堆 132KB，仅比改版前少 3KB）。C3 无 PSRAM，切勿把字模读进内存。
-   `lv_font_montserrat_48.c` 的 `line_height = 52`，所以时钟容器给 72 高，不会被裁切。
-2. **版式栅格化**：所有元素挂在 `kMargin` / `kContentW` 常量上，不再散落硬编码 y。
-3. **文字分四档**（kText / kSub / kMuted / kFaint），任何区块都有明确主次；
-   卡片统一 `kCard` 底 + 1px `kLine` 极暗描边，靠明度差而非亮线界定边界。
-4. **时钟拆三段**是为了让冒号每秒呼吸。用 `text_opa` 而不是改文本——冒号宽度不变，
-   不会引发 flex 重新布局抖动（这是整屏唯一的动效）。
-5. **时钟与天气行用 flex 容器居中**，不手算 48px 字体的数字步进宽度
-   （不同字号 advance 不同，手算必然在某个字号上错位）。
-6. **底部行三态轮换**：上传提示原本占第二行，现在折进轮换，省下的空间给了统计卡。
-   上传模式优先级最高，且每秒重算——顺带修掉了"Wi-Fi 刚连上没拿到 IP 时显示空
-   `http://`"的老问题。
-7. **温度用 montserrat_20 显示 `24°`**，不用中文点阵的"度"，数字字形更细腻；
-   `°`(0xB0) 在 montserrat 的 Latin-1 覆盖范围内。
+1. **Enabled `CONFIG_LV_FONT_MONTSERRAT_48`** (`sdkconfig.defaults` and `sdkconfig`). Font glyphs (~100KB) live in flash `.rodata` mapped via MMU, **zero SRAM cost** (measured free heap 132KB, only 3KB less than before). `line_height = 52`, so container height 72 prevents clipping.
+2. **Grid-aligned layout**: anchored to `kMargin` / `kContentW` constants instead of hardcoded y offsets.
+3. **Four text tiers** (`kText` / `kSub` / `kMuted` / `kFaint`); cards use `kCard` fill + 1px subtle `kLine` border.
+4. **3-part clock** lets the colon breathe using `text_opa` instead of swapping text — keeps width constant so flex never jitters.
+5. **Flex centering** for clock and weather row avoids fragile manual width math across glyph advances.
+6. **3-state bottom row** folds upload hint into the cycle, freeing space for stat cards. Upload mode takes priority and refreshes every second (fixing blank `http://` before DHCP completes).
+7. **Temperature rendered in `montserrat_20` as `24°`** (`0xB0` degree sign is in Latin-1), sharper than the CJK bitmap glyph.
 
-### 交互（不变）
+### Interactions (Unchanged)
 
-上=刷新、下=底部行三态轮换、长按下=上传模式、确定=应用板块。
+UP=refresh, DOWN=cycle bottom row, long-press DOWN=upload mode, OK=app drawer.
 
-### 实测
+### Measurements
 
-- 固件 0x3010A0 ≈ 3.01MB，app 分区 4MB，剩余 25%。
-- 启动 → 首页 132KB；按确定 → 应用板块 100KB；长按确定 → 回首页 87KB（与改版前的
-  135→100→89KB 基本一致，无新增泄漏）。
+- Firmware `0x3010A0` ≈ 3.01MB; 25% of 4MB app partition free.
+- Boot → Home 132KB; OK → Drawer 100KB; long-press OK → Home 87KB (matches pre-redesign `135→100→89KB`, no new leak).
 
-## 10. 全机像素 UI 精致化（2026-09-13，已编译通过）
+## 10. System-Wide Pixel UI Polish (2026-09-13, Built)
 
-目标：解决"像素风底子好但画面偏静态/普通"的问题。全部改动为**对象拼画 + 低频
-lv_anim**，无 canvas、无图片资源；删除屏幕时动画随对象一起被 LVGL 清理
-（`lv_obj_destructor` → `lv_anim_delete(obj,NULL)`，`lv_obj.c:614` 已核对）。
+Goal: address "solid pixel base, feels static/plain." All additions use **LVGL objects + low-frequency `lv_anim`**, no canvases, no image assets; animations are cleaned up automatically by LVGL when screens are deleted (`lv_obj_destructor` → `lv_anim_delete(obj, NULL)`, checked at `lv_obj.c:614`).
 
-> **编译结果**（WSL Ubuntu-24.04 `/opt/esp-idf`，默认 Ubuntu 发行版 ext4.vhdx 已损坏
-> 无法启动）：固件 0x2F0AA0 ≈ 3.08MB，app 分区剩余 **26%**，零告警。日志
-> `_diag/build_ui_polish2.log`。剩余验证全部在真机（见 10.7）。
+> **Build result** (WSL Ubuntu-24.04 `/opt/esp-idf`; default Ubuntu distro's `ext4.vhdx` was corrupted): firmware `0x2F0AA0` ≈ 3.08MB, **26%** app partition free, zero warnings (`_diag/build_ui_polish2.log`). Remaining checks are on hardware (§10.7).
 
-### 10.1 昼夜主题（`ui_pixel.c/.h`）
+### 10.1 Day/Night Theme (`ui_pixel.c/.h`)
 
-- `ui_pixel_set_hour_theme(hour)`：19~23 点与 0~5 点为夜景，`hour<0`（未校时）保持
-  白天；主题翻转时返回 true。
-- `ui_pixel_theme_apply(scr)`：把"最近一次创建过 `ui_pixel_background` 的 screen"
-  的背景重染成当前主题（返回是否生效）。内部用 46 项的**背景部件登记表**
-  （`UI_BG_PARTS_MAX 64`）记录每个色块的 day/night 颜色与显隐。
-- 夜景只动"环境色"：天空 `0x0D2144`、草地 `0x2A5220`、云染月光灰 `0xA9BDD9`；
-  纸卡/墨描边原样。
-- 新增背景元素：5 颗星（仅夜，交错闪烁）、2 朵慢速横漂的云（52s/68s 一趟，
-  底沿从顶栏下露出）、2 朵小花贴草地两端（仅昼，x2 与 x229 —— footer 白字居中
-  占 x12..228，两端是空位）、萤火虫 2×2 沿草皮巡游+明灭（仅夜，y313 在文字带下方）。
-- 接线：首页 `create_ui` 按当前小时定主题，任务 1s tick 里核对翻越 19/6 点边界；
-  Launcher 在每次选卡（`update_card_content`）时核对。其余 App（设置/小智/游戏）
-  继承最近一次主题，自动受益。
+- `ui_pixel_set_hour_theme(hour)`: night from 19:00–23:59 and 00:00–05:59; `hour<0` (unsynced) stays day; returns true on flip.
+- `ui_pixel_theme_apply(scr)`: recolors the most recent screen built with `ui_pixel_background` using a 46-entry registry (`UI_BG_PARTS_MAX 64`).
+- Night adjusts only ambient colors: sky `0x0D2144`, grass `0x2A5220`, clouds `0xA9BDD9`; paper cards and ink outlines stay unchanged.
+- Added elements: 5 twinkling stars (night), 2 slow-drifting clouds (52s/68s), 2 flowers at grass edges (day, x=2 & x=229), 2×2 firefly cruising the grass below text (night, y=313).
+- Wired into Home `create_ui` + 1s tick (for 19:00/06:00 crossings) and Launcher card updates. Other apps inherit the last theme.
 
-### 10.2 天气像素图标 + spinner（`app_home.cc`）
+### 10.2 Weather Pixel Icons + Spinner (`app_home.cc`)
 
-- WMO 码 → 方块拼画：晴(0)/少云(1,2)/阴(3)/雾(45,48)/雨(51-67,80-82)/
-  雪(71-77,85,86)/雷(≥95)，画在天气卡左侧 22×18 图标区（`wicon_*` 系列函数）。
-- 拉取中显示四点 spinner，由首页 1s tick 每秒转一格；无论成败拉取结束都会刷新
-  一次（成功换图标、失败撤 spinner）。
-- 城市名/天气短语定宽 54/78px + DOTS 截断，行容器 pad_left 28 给图标让位；
-  行高取内容净高 18px 保证垂直居中。
+- WMO code → block-drawn icons (`wicon_*`): clear (`0`), partly cloudy (`1,2`), overcast (`3`), fog (`45,48`), rain (`51-67,80-82`), snow (`71-77,85,86`), thunder (`≥95`) inside a 22×18 area left of the weather card.
+- 4-dot spinner rotates once per second during fetch; clears on both success and failure.
+- City/phrase fixed at 54/78px with `DOTS` truncation, `pad_left` 28 for the icon.
 
-### 10.3 首页其它
+### 10.3 Other Home Tweaks
 
-- 无头像空态改用全机吉祥物（`ui_pixel_mascot_create`，38×48 带眨眼），替代灰色剪影。
-- 天气行从 radius 9 圆角胶囊改回**方角纸卡 + 硬阴影**（`make_panel`），头像环
-  radius 4→0 —— 全机统一"全套方角"像素语言。
-- 底部白字加墨色错位(+1,+1)硬阴影（`footer_set` 同时更新两份）。
+- Empty-avatar state uses the system mascot (`ui_pixel_mascot_create`, 38×48 blinking) instead of a gray silhouette.
+- Weather row switched from rounded pill (`radius 9`) back to sharp-cornered paper card + hard shadow (`make_panel`); avatar ring `radius 4→0`.
+- Added (+1,+1) ink hard shadow under footer white text (`footer_set` updates both labels).
 
 ### 10.4 Launcher
 
-- 选卡动效 `card_nudge(dir)`：卡片与硬阴影向切换方向轻推 8px 再弹回
-  （70ms+110ms playback），图标原地跳一下（16→11→16）。纯 lv_anim。
-- 阴影块改为 `s_card_shadow` 静态句柄以便动画；`launcher_ui_hide` 置空。
-- Launcher 现在包含 `apps/home/home_clock.h`（仅读系统时间，不启动 SNTP）。
+- `card_nudge(dir)` animation: card and hard shadow nudge 8px in the switch direction then spring back (70ms+110ms playback); icon hops (`16→11→16`). Pure `lv_anim`.
+- Made `s_card_shadow` static for animation; cleared in `launcher_ui_hide`.
+- Launcher now includes `apps/home/home_clock.h` (reads system time only, does not start SNTP).
 
-### 10.5 `ui_pixel_hint_pill` 行为变更
+### 10.5 `ui_pixel_hint_pill` Behavior Change
 
-提示文字现在画两份（墨影+白字）。launcher/settings 都是创建时一次性设文字，无需
-改动；**若将来要动态改提示文字，两份 label 必须一起改**（函数注释已标明）。
+Hint text now renders two labels (ink shadow + white foreground). Launcher/Settings set text once at creation; **any future dynamic updates must update both labels** (noted in function comments).
 
-### 10.6 `buddy_font_16` 升级 2bpp
+### 10.6 `buddy_font_16` Upgraded to 2bpp
 
-1bpp 锯齿是"普通感"主要来源之一。用同一符号集（13KB symbols，从旧文件头部 Opts
-提取）以 `--bpp 2` 重新生成，原位替换 `main/fonts/buddy_font_16.c`
-（源码 31k → 47.6k 行，二进制约 +140KB flash，app 分区余量充足；声明与
-`app_fonts.h` 不变）。1bpp 旧版备份：`/tmp/buddy_font_16_1bpp_backup.c`。
-`home-page-plan.md` 第 1 节的重生成命令如再用，把 `--bpp 1` 改成 `--bpp 2`。
+1bpp aliasing was a major reason text looked plain. Regenerated in place with `--bpp 2` using the same 13KB symbol set (`main/fonts/buddy_font_16.c`: 31k → 47.6k lines, ~+140KB flash). 1bpp backup saved at `/tmp/buddy_font_16_1bpp_backup.c`. If regenerating later from §1, change `--bpp 1` to `--bpp 2`.
 
-⚠️ **Windows npx 生成的字库文件头部 include 是 `lvgl/lvgl.h`（else 分支），
-本工程没有定义 `LV_LVGL_H_INCLUDE_SIMPLE`，会编译失败** —— 生成后需把
-else 分支改成 `#include "lvgl.h"`（WSL 端 lv_font_conv 生成时没这个问题，
-两个分支都是 `lvgl.h`）。已按此修正。
+⚠️ **Windows `npx` generates `#include "lvgl/lvgl.h"` in the `#else` branch**, which fails to compile because this project does not define `LV_LVGL_H_INCLUDE_SIMPLE`. Change that `#else` include to `#include "lvgl.h"` (WSL `lv_font_conv` emits `lvgl.h` on both branches). Fixed here.
 
-### 10.7 验证清单（已编译；剩余项在真机执行）
+### 10.7 Verification Checklist
 
-1. ✅ `idf.py -B build build` 通过，零告警（`_diag/build_ui_polish2.log`）。
-2. 开机看首页：白天蓝底/夜间深蓝 + 星闪 + 萤火虫（可用 SNTP 前提；未校时应为白天）。
-3. 天气拉取期间看 spinner 转动，完成后出对应图标；改城市→晴/雨等不同图标。
-4. 无头像（清 NVS `home_profile`）看吉祥物空态；上传头像后照片正常覆盖。
-5. Launcher 连按上下：卡片轻推+图标弹跳，快速连按无残留位移（anim delete 兜底）。
-6. 反复进出首页/Launcher ×10 看堆稳定（新增静态对象约 +2~4KB/屏）。
-7. 字体：中文边缘应明显更平滑；若 2bpp 渲染异常（花屏/错位），回滚
-   `/tmp/buddy_font_16_1bpp_backup.c` 即可，其余改动不依赖 2bpp。
+1. ✅ `idf.py -B build build` passed, zero warnings (`_diag/build_ui_polish2.log`).
+2. Boot Home: blue sky (day) / dark blue + stars + fireflies (night); day when unsynced.
+3. Verify spinner rotates during weather fetch and swaps to the right icon.
+4. Clear NVS `home_profile` to confirm mascot empty state; upload avatar to confirm override.
+5. Rapidly tap UP/DOWN in Launcher: card nudge + icon hop, zero stuck offset.
+6. Toggle Home/Launcher ×10 and confirm stable heap (+~2–4KB/screen).
+7. Font edges should look noticeably smoother; roll back `/tmp/buddy_font_16_1bpp_backup.c` if 2bpp renders artifacts.
 
-## 11. 绿磷光锁屏首页（2026-09-13 深夜，已编译烧录）
+## 11. Green-Phosphor Lock-Screen Home (2026-09-13 Late Night, Built & Flashed)
 
-参照用户提供的复古终端风参考图（绿磷光点阵锁屏），首页整页改为**黑底 + 磷光绿
-单色**。其他应用不受影响（ui_pixel 昼夜像素风仍在）。
+Inspired by the user's retro terminal reference (green phosphor dot-matrix lock screen), Home switched entirely to **black background + monochrome phosphor green**. Other apps remain unaffected (`ui_pixel` day/night theme kept).
 
-### 11.1 版式（240×320）
+### 11.1 Layout (240×320)
 
-| 区 | 位置 | 内容 |
+| Region | Position | Contents |
 | --- | --- | --- |
-| 状态栏 | y0..24 | Wi-Fi 三格（左）+ 电池%（右），磷光细线框 |
-| 左卡 | x6 y28 104×180 | 人像区 96×120（内凹框）+ 姓名 + 签名 |
-| 时钟卡 | x114 y28 120×50 | 点阵 HH:MM（5×7 字模，每格 4×4 光点，冒号呼吸） |
-| 日期卡 | x114 y82 120×44 | 日期 / 定位 pin + 城市 |
-| 天气卡 | x114 y130 120×78 | 单色图标 + 温度 / 短语 / 分隔线 / 风向·风级 |
-| 底图 | y212..320 全宽 | 240×108 A8 艺术图，提示黑条压下缘 |
+| Status bar | y0..24 | 3-bar Wi-Fi (left) + battery % (right), thin phosphor outline |
+| Left card | x6 y28 104×180 | 96×120 portrait frame (recessed) + name + bio |
+| Clock card | x114 y28 120×50 | Dot-matrix `HH:MM` (5×7 glyph, 4×4 lit dots per pixel, breathing colon) |
+| Date card | x114 y82 120×44 | Date / pin icon + city |
+| Weather card | x114 y130 120×78 | Monochrome icon + temp / phrase / divider / wind dir & level |
+| Banner art | y212..320 full width | 240×108 A8 artwork, hint bar overlapping bottom edge |
 
-### 11.2 关键实现
+### 11.2 Key Implementation Details
 
-- **美术 = A8 alpha 图 + image_recolor(磷光绿)**。软件渲染只认 A8 的
-  "蒙版 + 纯色"快速路径（`lv_draw_sw_img.c:233`）；**I1 不行**——SW 渲染把 I1
-  当亮度图(0→黑,1→白)不查调色板（`lv_draw_sw_blend_to_rgb565.c:460`）。
-- 内置底图两张（城市夜景/山湖月色）由 `tools/gen_band_art.py` 程序化绘制 +
-  **Bayer 有序抖动**生成（`main/apps/home/band_art.c`，各 25.9KB flash，零 RAM）。
-  画风为高对比海报风:剪影纯黑、灯月纯亮、仅天空走规则网点 —— 首版用
-  Floyd-Steinberg 时整图糊成噪声看不出内容,已弃用。改场景/加图改脚本重跑,
-  勿手改 C 文件。城市场景元素:电视塔/跨江大桥/楼群亮窗/月倒影;山湖场景:
-  大月/三层山脊/松林/小船渔火。
-- **长按上键 = 切换底图**（城市 → 山湖）。用户上传底图/竖幅人像（96×140 1bpp）
-  留作下一步：扩展 home_upload 网页端裁剪+抖动，管线照抄 64×64 头像。
-- **头像单色化**：上传管线不变（64×64 RGB565），设备端 `convert_avatar_to_a8()`
-  按亮度阈值转 A8（4KB .bss）→ 磷光点阵照片。
-- **风向**：open-meteo 增加 `wind_direction_10m`，NVS 键 `wdir`，
-  `home_weather_wind_dir_text()` 8 方位中文（北风/东南风…，字形已验证在字库内）。
-- 点阵时钟字模不变（`kDigitGlyphs`），渲染从"合并成块"改为"逐格光点"。
-- 配色收敛：kBg 0x03120B / kCardBg 0x051910 / kPhos 0x8CF5A6 / kPhosDim 0x3F8F5F /
-  kPhosBorder 0x2E7C4E。首页不再调 ui_pixel 昼夜主题（ui_pixel 主题留给其他应用）。
-- 固件 0x2FDA70 ≈ 3.13MB，app 分区剩 25%（+52KB = 两张 A8 底图）。
+- **Artwork = A8 alpha map + `image_recolor` (phosphor green)**. LVGL SW renderer only has a fast "mask + solid color" path for A8 (`lv_draw_sw_img.c:233`); **I1 fails** because SW treats I1 as luminance (`0→black, 1→white`) without consulting the palette (`lv_draw_sw_blend_to_rgb565.c:460`).
+- Two built-in banners (city night / mountain lake moonlight) generated procedurally by `tools/gen_band_art.py` using **Bayer ordered dithering** (`main/apps/home/band_art.c`, 25.9KB flash each, zero RAM). High-contrast poster style: solid black silhouettes, bright lamps/moon, ordered halftone sky only (Floyd-Steinberg blurred into noise and was dropped). Re-run the script to edit; do not hand-edit the C file.
+- **Long-press UP = switch banner** (city → mountain lake). User-uploaded banner/portrait (96×140 1bpp) saved for next step.
+- **Monochrome avatar**: upload stays 64×64 RGB565; device converts via luminance threshold in `convert_avatar_to_a8()` (4KB `.bss`).
+- **Wind direction**: added `wind_direction_10m` to Open-Meteo query, NVS key `wdir`, 8-point text via `home_weather_wind_dir_text()`.
+- Dot-matrix clock glyphs unchanged (`kDigitGlyphs`); rendering switched from merged blocks to individual lit dots.
+- Palette: `kBg 0x03120B` / `kCardBg 0x051910` / `kPhos 0x8CF5A6` / `kPhosDim 0x3F8F5F` / `kPhosBorder 0x2E7C4E`. Home no longer calls the `ui_pixel` day/night theme.
+- Firmware `0x2FDA70` ≈ 3.13MB, 25% app partition free (+52KB for two A8 banners).
 
-### 11.3 竖幅人像（2026-09-13 深夜第二轮，已编译烧录）
+### 11.3 Portrait Photo Upgrade (2026-09-13 Late Night Round 2, Built & Flashed)
 
-人像照片从 64×64 方图升级为 **96×120 竖幅**（正好铺满首页人像框），格式改为
-**1bpp 打包**（浏览器端裁剪+亮度阈值+打包，仅 1,440B；旧 RGB565 管线 23KB 弃用）：
+Upgraded portrait from 64×64 square to **96×120 portrait** (filling Home's portrait frame), using **1bpp packed format** (cropped, thresholded, and packed in browser: only 1,440B; old 23KB RGB565 pipeline retired):
 
-- 存储换名 `portrait.bin`（旧 `avatar.bin` 因尺寸校验 8192≠1440 自动失效，重新
-  上传一次即可；旧文件留在 SPIFFS 无害）。
-- 网页端：等比缩放"覆盖"96×120 居中裁剪 → luma≥110 阈值 → 按行 MSB 打包。
-- 设备端：`expand_portrait_to_a8()` 展开为 A8（11.5KB .bss）→ recolor 磷光绿。
-  `.bss` 总量与旧方案基本持平（1.4K + 11.5K ≈ 旧 8K + 4K）。
+- Storage renamed to `portrait.bin` (old `avatar.bin` fails `8192 != 1440` size check cleanly; harmless on SPIFFS).
+- Browser: aspect-fill crop to 96×120 → `luma >= 110` threshold → MSB row-packed.
+- Device: `expand_portrait_to_a8()` expands to A8 (11.5KB `.bss`) → recolored phosphor green. Total `.bss` roughly matches the old setup (`1.4K + 11.5K ≈ 8K + 4K`).
 
-### 11.4 下一步（未做）
+### 11.4 Next Steps (Not Done)
 
-1. 自定义底图上传（240×108 1bpp 抖动，浏览器端同款管线；设备端需 ~26KB RAM
-   展开 A8，或直接以 1bpp 逐行展开渲染,需实测堆余量）。
-2. 姓名大字号：网页端渲染成 1bpp 图条上传，绕开设备字库限制。
+1. Custom banner upload (240×108 1bpp dithered via the same browser pipeline; device needs ~26KB RAM for A8 expansion or row-by-row streaming render — measure heap headroom first).
+2. Large-font display name: render as a 1bpp bitmap strip in the browser to bypass device font limits.

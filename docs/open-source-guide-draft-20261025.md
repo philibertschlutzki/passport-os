@@ -1,46 +1,46 @@
-# Passport OS 社区安装说明
+# Passport OS Community Installation Guide
 
-这是给普通用户的安装说明。使用预编译固件不需要安装 AI 工具；下载固件、烧录到匹配硬件，再完成首次配网即可。返回 [项目首页](../README.md) 可查看应用清单和 DIY 开发入口。
+This is an installation guide for regular users. Using prebuilt firmware does not require AI tools: just download the firmware, flash it to matching hardware, and complete first-time Wi-Fi setup. Return to the [Project Home](../README.md) to view the app list and DIY development entry points.
 
-## 适用设备
+## Supported Devices
 
 - FoloToy AI Passport
-- ESP32-C3、8 MB Flash
-- 与发布包中的 `partitions.csv`、屏幕、音频编解码器和按键电路匹配的硬件版本
+- ESP32-C3, 8 MB Flash
+- Hardware revision matching the release package's `partitions.csv`, screen, audio codec, and button circuitry
 
-外观相似但 Flash 容量、屏幕、引脚、音频芯片或电池电路不同的设备不能直接刷入。
+Devices that look similar but have a different Flash size, screen, pinout, audio chip, or battery circuit cannot be flashed directly.
 
-## 下载文件
+## Download Files
 
-从同一个 GitHub Release 下载：
+Download from the same GitHub Release:
 
-- `FoloToy-AI-Passport-vX.Y.Z-full.bin`：首次安装或彻底重置，写入地址 `0x0`。
-- `FoloToy-AI-Passport-vX.Y.Z-app.bin`：已有相同 Passport OS 分区表的普通升级，写入地址 `0x10000`。
-- `SHA256.txt`：验证下载文件没有损坏或被替换。
+- `FoloToy-AI-Passport-vX.Y.Z-full.bin`: For first-time install or full reset; write to `0x0`.
+- `FoloToy-AI-Passport-vX.Y.Z-app.bin`: For routine upgrades on devices with the same Passport OS partition table; write to `0x10000`.
+- `SHA256.txt`: To verify downloaded files were not corrupted or replaced.
 
-不要混用不同版本的完整镜像、应用镜像和分区表。完整镜像会覆盖设备配置；需要保留 Wi-Fi、头像、名片或游戏记录时，应使用应用镜像并先确认分区表一致。
+Do not mix full images, app images, and partition tables from different versions. Full images overwrite device settings; to preserve Wi-Fi, avatar, business card, or game records, use the app image after confirming the partition table matches.
 
-## 烧录镜像
+## Flash the Image
 
-完整镜像写入 `0x0`，应用镜像只写 `0x10000`。下面给出 Windows 命令；macOS / Linux、备份与误刷恢复见 [安全刷机指南](safe-flashing.zh_CN.md)。
+Write full images to `0x0`, and app images only to `0x10000`. Windows commands are shown below; for macOS / Linux, backups, and wrong-offset recovery, see the [Safe Flashing Guide](safe-flashing.zh_CN.md).
 
 ### Windows
 
-1. 安装 Python 3.11 或更新版本。
-2. 打开 PowerShell，安装 esptool：
+1. Install Python 3.11 or newer.
+2. Open PowerShell and install esptool:
 
 ```powershell
 py -m pip install esptool
 ```
 
-3. 用 USB 连接设备，在设备管理器确认串口号，例如 `COM3`。
-4. 可选：验证下载的完整镜像：
+3. Connect the device via USB and check the COM port in Device Manager (e.g., `COM3`).
+4. Optional: Verify the downloaded full image:
 
 ```powershell
 Get-FileHash .\FoloToy-AI-Passport-vX.Y.Z-full.bin -Algorithm SHA256
 ```
 
-5. 首次安装或清空数据时执行：
+5. For first-time install or erasing all data, run:
 
 ```powershell
 py -m esptool --chip esp32c3 --port COM3 --baud 460800 erase-flash
@@ -49,23 +49,23 @@ py -m esptool --chip esp32c3 --port COM3 --baud 460800 write-flash `
   0x0 .\FoloToy-AI-Passport-vX.Y.Z-full.bin
 ```
 
-6. 普通升级只写应用区：
+6. For routine upgrades, write only the app region:
 
 ```powershell
 py -m esptool --chip esp32c3 --port COM3 --baud 460800 write-flash `
   0x10000 .\FoloToy-AI-Passport-vX.Y.Z-app.bin
 ```
 
-烧录期间不要拔 USB。写入成功后设备会自动复位；如果串口暂时没有输出，重新插拔 USB 再观察设备屏幕。
+Do not unplug USB during flashing. The device resets automatically after a successful write; if serial output does not appear right away, replug USB and check the device screen.
 
 ### macOS / Linux
 
 ```bash
 python3 -m pip install --user esptool
-ls /dev/cu.usbmodem*        # macOS；Linux 用 ls /dev/ttyUSB* /dev/ttyACM*
+ls /dev/cu.usbmodem*        # macOS; on Linux use ls /dev/ttyUSB* /dev/ttyACM*
 ```
 
-首次安装或清空数据时执行（完整镜像写 `0x0`）：
+For first-time install or erasing data (write full image to `0x0`):
 
 ```bash
 python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 --baud 460800 erase-flash
@@ -74,7 +74,7 @@ python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 --baud 460800 \
   0x0 FoloToy-AI-Passport-vX.Y.Z-full.bin
 ```
 
-普通升级只写应用区（保留 Wi-Fi 和资料）：
+For routine upgrades, write only the app region (preserves Wi-Fi and user data):
 
 ```bash
 python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 --baud 460800 \
@@ -82,30 +82,30 @@ python3 -m esptool --chip esp32c3 -p /dev/cu.usbmodem101 --baud 460800 \
   0x10000 FoloToy-AI-Passport-vX.Y.Z-app.bin
 ```
 
-Linux 提示权限不足时，把当前用户加入 `dialout` 组并重新登录。WSL 默认看不到串口，需要 `usbipd` 绑定，或直接在 Windows 上烧录。
+On Linux, if you get a permission error, add your user to the `dialout` group and log back in. WSL cannot see serial ports by default; use `usbipd` to attach the device, or flash directly from Windows.
 
-## 首次启动
+## First Boot
 
-首次启动会进入手机设置页面，并启动一个没有密码的热点，例如 `Passport-WiFi-D7A9`：
+On first boot, the device enters the mobile setup screen and starts an open (passwordless) hotspot such as `Passport-WiFi-D7A9`:
 
-1. 手机连接这个热点。
-2. 浏览器打开 `http://192.168.4.1`。
-3. 保存家庭 Wi-Fi、城市和个人资料。
-4. 按页面提示上传头像或名片；不需要的项目可以跳过。
-5. 保存后返回首页，设备会使用自己的 Wi-Fi 连接网络。
+1. Connect your phone to this hotspot.
+2. Open `http://192.168.4.1` in a browser.
+3. Save your home Wi-Fi, city, and profile.
+4. Upload an avatar or business card as prompted; optional items can be skipped.
+5. Return to the home screen after saving; the device will connect using its own Wi-Fi settings.
 
-## 功能和外部服务
+## Features and External Services
 
-- 首页天气和空气质量需要网络与城市坐标。
-- 收音机依赖公共网络电台地址，电台可因地区或服务变化而失效。
-- 小智需要网络和对应服务端配置。
-- 随身语音需要另行运行 Windows 电脑端桥接程序。
-- Muse 需要手机配对；使用代理时填写代理主机的局域网 IP 和 HTTP 端口，端口取决于代理工具。
-- 狗游戏、俄罗斯方块、声音跳一跳、秒表和番茄钟可离线使用。
+- Home weather and air quality require internet access and city coordinates.
+- Radio depends on public internet stream URLs, which may stop working due to region or service changes.
+- Xiaozhi requires internet access and corresponding backend server configuration.
+- Companion Voice requires running the separate Windows desktop bridge app.
+- Muse requires phone pairing; when using a proxy, enter the proxy host's LAN IP and HTTP port (the port depends on the proxy tool).
+- Dog Game, Tetris, Voice Jump, Stopwatch, and Pomodoro work offline.
 
-## 从源码构建
+## Building from Source
 
-源码开发者需要 ESP-IDF 5.5.3、Python 3、Git，以及 Linux、macOS、WSL 或其他能够运行 bash 的环境：
+Source developers need ESP-IDF 5.5.3, Python 3, Git, and Linux, macOS, WSL, or another environment capable of running bash:
 
 ```bash
 git clone https://github.com/manchunx7-bit/passport-os.git
@@ -113,11 +113,11 @@ cd passport-os
 bash build.sh release
 ```
 
-`build.sh` 依次从 `IDF_DIR`、`IDF_PATH` 和常见安装位置查找 ESP-IDF，并兼容 macOS 的 EIM 安装；装在其它目录时用 `IDF_DIR=/实际路径/esp-idf bash build.sh release` 指定。
+`build.sh` searches for ESP-IDF in `IDF_DIR`, `IDF_PATH`, and common installation paths, and supports macOS EIM installs; if installed elsewhere, pass `IDF_DIR=/actual/path/esp-idf bash build.sh release`.
 
-此命令的完整镜像输出到 `build-public/FoloToy-AI-Passport-full.bin`，应用镜像输出到 `build-public/passport-os.bin`。构建前会根据 `dependencies.lock` 获取 ESP-IDF 组件；不要把本机 `managed_components/` 或生成的 `sdkconfig` 提交到仓库。
+The full image is written to `build-public/FoloToy-AI-Passport-full.bin` and the app image to `build-public/passport-os.bin`. ESP-IDF components are fetched according to `dependencies.lock` before building; do not commit your local `managed_components/` or generated `sdkconfig` to the repository.
 
-在已激活 ESP-IDF 5.5.3 的环境中执行验证：
+Run verification in an environment with ESP-IDF 5.5.3 activated:
 
 ```bash
 bash tools/test-host.sh
@@ -125,18 +125,18 @@ bash tools/test-host.sh
 ./tools/validate.sh --firmware
 ```
 
-## 常见问题
+## FAQ
 
-**连接不上热点**：确认设备已经启动到手机设置页；必要时重新插拔 USB。热点是开放网络，不需要密码。
+**Cannot connect to the hotspot**: Confirm the device has booted to the mobile setup page; replug USB if needed. The hotspot is open and does not require a password.
 
-**烧录后仍出现旧资料**：说明只写了应用区，或擦除范围不完整。首次体验整机流程时使用完整镜像并先执行 `erase-flash`。
+**Old data still appears after flashing**: Only the app partition was written, or the erase range was incomplete. Use the full image and run `erase-flash` first for a fresh experience.
 
-**小智或 Muse 无法连接**：先确认家庭 Wi-Fi 正常，再检查服务账号、手机配对状态和代理主机/端口。
+**Xiaozhi or Muse cannot connect**: First verify home Wi-Fi is working, then check service account, phone pairing status, and proxy host/port.
 
-**想保留自己的改版**：从源码修改对应应用，运行主机测试和固件验证，再生成自己的应用镜像或完整镜像。
+**Want to maintain your own fork**: Edit the corresponding app in source, run host tests and firmware verification, then build your own app or full image.
 
-## 许可证和贡献
+## License and Contributing
 
-Passport OS 主体使用 MIT。Muse 的 Noise 协议代码和适配层包含 Apache-2.0 上游内容，具体以组件目录中的 `LICENSE`、`NOTICE.md` 和第三方说明为准。提交代码前请不要加入 Wi-Fi 密码、API Token、设备日志、个人头像或本地配置导出。
+The main Passport OS codebase is licensed under MIT. Muse's Noise protocol code and adapter layer include Apache-2.0 upstream content; refer to `LICENSE`, `NOTICE.md`, and third-party notices in the component directories for details. Before submitting code, make sure not to include Wi-Fi passwords, API tokens, device logs, personal avatars, or local config exports.
 
-欢迎提交问题、硬件兼容性反馈和功能改进；请在 Issue 中注明固件版本、硬件版本、烧录方式和是否保留了设备数据。
+Issues, hardware compatibility feedback, and feature improvements are welcome; please include the firmware version, hardware revision, flashing method, and whether device data was preserved.
