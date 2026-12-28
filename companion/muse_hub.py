@@ -160,6 +160,44 @@ def _compute_lan_adapters() -> list[dict[str, Any]]:
             _flush()
         except Exception:
             pass
+    elif platform.system() == "Linux":
+        import re
+
+        try:
+            proc = subprocess.run(
+                ["ip", "-4", "-o", "addr", "show", "up", "scope", "global"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            for line in (proc.stdout or "").splitlines():
+                parts = line.split()
+                if len(parts) < 4:
+                    continue
+                ifname = parts[1]
+                low = ifname.lower()
+                if any(k in low for k in _VIRTUAL_KEYWORDS) or low.startswith(("docker", "br-", "veth", "virbr", "tun", "tap", "wg", "wwan")):
+                    continue
+                m_inet = re.search(r"\binet\s+(\d+\.\d+\.\d+\.\d+/\d+)", line)
+                if not m_inet:
+                    continue
+                iface = ipaddress.IPv4Interface(m_inet.group(1))
+                ip_str = str(iface.ip)
+                if ip_str in seen_ips or not _is_usable_lan_ipv4(ip_str):
+                    continue
+                seen_ips.add(ip_str)
+                m_brd = re.search(r"\bbrd\s+(\d+\.\d+\.\d+\.\d+)", line)
+                bcast = m_brd.group(1) if m_brd else str(iface.network.broadcast_address)
+                prio = 0 if low.startswith(("wl", "wifi")) else 1
+                results.append({
+                    "name": ifname,
+                    "ip": ip_str,
+                    "broadcast": bcast,
+                    "priority": prio,
+                })
+        except Exception:
+            pass
 
     # Fallback via outbound UDP socket + hostname resolution
     try:
