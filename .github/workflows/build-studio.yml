@@ -54,20 +54,74 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-linux:
+    name: Build Linux portable bundle
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.artifact_name.outputs.name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install Linux GTK/WebKit2GTK and PortAudio system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libportaudio2 \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libgirepository1.0-dev \
+            gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.1 \
+            gir1.2-ayatanaappindicator3-0.1 \
+            libcairo2-dev \
+            pkg-config
+
+      - name: Install Studio dependencies and PyInstaller
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r companion/requirements.txt pyinstaller PyGObject
+
+      - name: Run Studio unit tests
+        run: python3 -m unittest discover -s companion/tests -v
+
+      - name: Build and smoke-test Linux portable package
+        run: bash companion/packaging/build_linux.sh dist/studio-portable
+
+      - name: Set artifact name
+        id: artifact_name
+        run: echo "name=passport-studio-linux-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Linux portable Studio artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ${{ steps.artifact_name.outputs.name }}
+          path: |
+            dist/studio-portable/AI-Passport-Studio-linux-*.tar.gz
+            dist/studio-portable/AI-Passport-Studio-linux-*.tar.gz.sha256
+            dist/studio-portable/studio-linux-*.json
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download portable Studio artifact
+      - name: Download Windows portable Studio artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: release
 
-      - name: Attach portable Studio bundle to release
+      - name: Download Linux portable Studio artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: ${{ needs.build-linux.outputs.artifact_name }}
+          path: release
+
+      - name: Attach portable Studio bundles to release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           make_latest: ${{ startsWith(github.ref_name, 'studio-') && 'false' || 'legacy' }}
@@ -75,4 +129,7 @@ jobs:
             release/AI-Passport-Studio-win64-portable.zip
             release/AI-Passport-Studio-win64-portable.zip.sha256
             release/studio-win64.json
+            release/AI-Passport-Studio-linux-*.tar.gz
+            release/AI-Passport-Studio-linux-*.tar.gz.sha256
+            release/studio-linux-*.json
           fail_on_unmatched_files: true

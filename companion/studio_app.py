@@ -1545,7 +1545,7 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
         width=1180,
         height=780,
         min_size=(940, 640),
-        frameless=True,
+        frameless=(sys.platform == "win32"),
         easy_drag=False,
         shadow=True,
         resizable=True,
@@ -1754,10 +1754,15 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
     backend.updates.start(_update_notify, _win_quit)
 
     try:
-        webview.start(
-            gui="edgechromium",
-            icon=str(LOGO_ICO_PATH) if LOGO_ICO_PATH.is_file() else None,
-        )
+        if sys.platform == "win32":
+            webview.start(
+                gui="edgechromium",
+                icon=str(LOGO_ICO_PATH) if LOGO_ICO_PATH.is_file() else None,
+            )
+        else:
+            webview.start(
+                icon=str(LOGO_PNG_PATH) if LOGO_PNG_PATH.is_file() else None,
+            )
     except Exception as exc:
         import traceback
 
