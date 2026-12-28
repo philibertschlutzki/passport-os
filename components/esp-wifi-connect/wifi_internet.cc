@@ -30,7 +30,7 @@ InternetStatus probe_endpoint(const char *url) {
 InternetStatus probe_internet(const std::atomic<unsigned> &current, unsigned generation) {
     for (int attempt = 0; attempt < 2; ++attempt) {
         auto result = InternetStatus::Unconfirmed;
-        for (const char *url : {"http://www.qualcomm.cn/generate_204",
+        for (const char *url : {"http://cp.cloudflare.com/generate_204",
                                 "http://connectivitycheck.gstatic.com/generate_204"}) {
             if (generation != current.load()) return InternetStatus::Unconfirmed;
             const auto state = probe_endpoint(url);

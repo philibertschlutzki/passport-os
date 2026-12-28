@@ -319,9 +319,15 @@ int main(){
  app_registry_switch_to(APP_ID_HOME);app_registry_switch_to(APP_ID_XIAOZHI);
  app_registry_switch_to(APP_ID_HOME);app_registry_switch_to(APP_ID_RADIO);
  assert(app_registry_get_active()==APP_ID_RADIO&&mock_restarts==0);
- // All registered pages, including hidden setup and launcher. Double must
- // never forward a click to a confirmation dialog or toggle Xiaozhi twice.
+ // Default double-click OK opens Meta Muse when enabled.
+ app_registry_switch_to(APP_ID_HOME);
+ app_registry_dispatch_key(BSP_BTN_OK,BTN_EVT_DOUBLE,600);
+ assert(app_registry_get_active()==APP_ID_MUSE);
+ // When Muse is disabled, double-click OK falls back to Xiaozhi across all pages.
+ app_registry_switch_to(APP_ID_HOME);
+ assert(!app_registry_set_enabled(APP_ID_MUSE,false));
  for(int id=0;id<APP_ID_COUNT;++id){
+  if(id==APP_ID_MUSE)continue;
   app_registry_switch_to(static_cast<passport_app_id_t>(id));
   const int a=starts,b=stops,c=keys,requests=conversation_requests;
   app_registry_dispatch_key(BSP_BTN_OK,BTN_EVT_DOUBLE,600);
@@ -506,6 +512,7 @@ int main(){
  try{app_registry_switch_to(APP_ID_RADIO);assert(false);}catch(const MockRestart&){}
  assert(mock_restarts==2);
  // Total free is checked as well as the largest block.
+ assert(!app_registry_set_enabled(APP_ID_MUSE,true));
  mock_largest=40000;mock_free=40*1024;
  try{app_registry_switch_to(APP_ID_MUSE);assert(false);}catch(const MockRestart&){}
  assert(mock_restarts==3);

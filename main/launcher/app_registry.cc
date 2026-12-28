@@ -762,14 +762,17 @@ void app_registry_dispatch_key(uint8_t btn, app_btn_event_t event, uint16_t mv) 
 
     // DOUBLE is already resolved from two physical short presses. It may
     // include the waking press and must not be swallowed with its tail.
-    const bool xiaozhi_shortcut = btn == BSP_BTN_OK && event == BTN_EVT_DOUBLE;
-    if (xiaozhi_shortcut && disabled(APP_ID_XIAOZHI)) return;
-    if (xiaozhi_shortcut) s_wake_gate = {};
+    const bool ai_shortcut = btn == BSP_BTN_OK && event == BTN_EVT_DOUBLE;
+    const passport_app_id_t ai_target = !disabled(APP_ID_MUSE) ? APP_ID_MUSE
+                                      : !disabled(APP_ID_XIAOZHI) ? APP_ID_XIAOZHI
+                                      : APP_ID_COUNT;
+    if (ai_shortcut && ai_target == APP_ID_COUNT) return;
+    if (ai_shortcut) s_wake_gate = {};
     if (wake_gate_consume(&s_wake_gate, event == BTN_EVT_PRESS)) return;
 
     // 1. 熄屏唤醒护栏：如果屏幕已休眠，第一按只点亮屏幕，不透传给业务
     if (!s_screen_on.load(std::memory_order_acquire)) {
-        if (event == BTN_EVT_PRESS || event == BTN_EVT_CLICK || xiaozhi_shortcut) {
+        if (event == BTN_EVT_PRESS || event == BTN_EVT_CLICK || ai_shortcut) {
             // 先唤醒面板(SLPOUT+DISPON,内部含 120ms 稳定等待),再开背光,
             // 恢复 LVGL 刷新并补一次整屏重绘(睡眠期间的刷屏被面板丢弃过)。
             wake_gate_arm(&s_wake_gate);
@@ -786,7 +789,7 @@ void app_registry_dispatch_key(uint8_t btn, app_btn_event_t event, uint16_t mv) 
                 bsp_lvgl_unlock();
             }
             ESP_LOGI(TAG, "Screen woken up by key press");
-            if (!xiaozhi_shortcut) return;
+            if (!ai_shortcut) return;
             s_wake_gate = {};
         }
     }
@@ -797,11 +800,14 @@ void app_registry_dispatch_key(uint8_t btn, app_btn_event_t event, uint16_t mv) 
         if (s_screen_on.load()) set_idle_level(100);
         bsp_lvgl_unlock();
     }
-    if (xiaozhi_shortcut) {
+    if (ai_shortcut) {
         s_ok_long_triggered = false;
         reminders::dismiss_for_navigation();
-        // Keep the request even while phone setup is committing data. The
-        // input task retries through the same cooperative lifecycle gate.
+        if (ai_target == APP_ID_MUSE) {
+            app_registry_switch_to(APP_ID_MUSE);
+            return;
+        }
+        // Fallback when Muse is disabled: keep Xiaozhi voice shortcut working.
         request_xiaozhi_conversation_locked(XZ_LISTEN_CONTINUOUS);
         if (s_pending_target != APP_ID_COUNT) app_registry_switch_to(APP_ID_XIAOZHI);
         return;
