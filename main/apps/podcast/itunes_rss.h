@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "en_http_fetch.h"
+
 namespace itunes_rss {
 
 inline constexpr const char *kSearchBaseUrl = "https://itunes.apple.com/search";
@@ -145,5 +147,70 @@ inline bool parse_rss_item(const char *item_xml, RssEpisode &out) {
     }
     return true;
 }
+
+template <typename GetFn>
+inline std::size_t search_podcasts_with(const char *url, PodcastShow *out, std::size_t max_out, GetFn &&http_get) {
+    if (!url || !out || max_out == 0) return 0;
+    struct State {
+        PodcastShow *out;
+        std::size_t max_out;
+        std::size_t count = 0;
+        en_http::JsonObjectStream<2048> stream;
+    } state{out, max_out, 0, {}};
+    state.stream.target_depth = 2;  // {"resultCount":N,"results":[{...}]}
+
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        st->stream.feed(data, len, [&](const char *obj) {
+            if (st->count >= st->max_out) return;
+            PodcastShow item;
+            if (parse_show(obj, item)) st->out[st->count++] = item;
+        });
+        return st->count < st->max_out;
+    };
+    http_get(url, on_chunk, &state);
+    return state.count;
+}
+
+template <typename GetFn>
+inline std::size_t fetch_rss_episodes_with(const char *feed_url, RssEpisode *out, std::size_t max_out, GetFn &&http_get) {
+    if (!feed_url || !out || max_out == 0) return 0;
+    struct State {
+        RssEpisode *out;
+        std::size_t max_out;
+        std::size_t count = 0;
+        en_http::XmlItemStream<4096> stream;
+    } state{out, max_out, 0, {}};
+
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        st->stream.feed(data, len, [&](const char *item_xml) {
+            if (st->count >= st->max_out) return;
+            RssEpisode ep;
+            if (parse_rss_item(item_xml, ep)) st->out[st->count++] = ep;
+        });
+        return st->count < st->max_out;
+    };
+    http_get(feed_url, on_chunk, &state);
+    return state.count;
+}
+
+#ifdef ESP_PLATFORM
+inline std::size_t search_podcasts(const char *url, PodcastShow *out, std::size_t max_out,
+                                   const en_http::FetchOptions &opts = {}) {
+    return search_podcasts_with(url, out, max_out,
+                                [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+                                    return en_http::stream_get(u, cb, ctx, opts);
+                                });
+}
+
+inline std::size_t fetch_rss_episodes(const char *feed_url, RssEpisode *out, std::size_t max_out,
+                                      const en_http::FetchOptions &opts = {}) {
+    return fetch_rss_episodes_with(feed_url, out, max_out,
+                                   [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+                                       return en_http::stream_get(u, cb, ctx, opts);
+                                   });
+}
+#endif
 
 }  // namespace itunes_rss

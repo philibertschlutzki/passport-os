@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "en_http_fetch.h"
+
 namespace radio_browser {
 
 // Round-robin HTTP endpoint avoids TLS RAM overhead alongside MP3/AAC playback on ESP32-C3.
@@ -139,5 +141,41 @@ inline bool parse_station(const char *json_object, Station &out) {
     extract_json_string(json_object, "tags", out.tags, sizeof(out.tags));
     return true;
 }
+
+template <typename GetFn>
+inline std::size_t fetch_stations_with(const char *url, Station *out, std::size_t max_out, GetFn &&http_get) {
+    if (!url || !out || max_out == 0) return 0;
+    struct State {
+        Station *out;
+        std::size_t max_out;
+        std::size_t count = 0;
+        en_http::JsonObjectStream<1536> stream;
+    } state{out, max_out, 0, {}};
+    state.stream.target_depth = 1;  // Radio Browser returns a top-level JSON array [{...}, ...]
+
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        st->stream.feed(data, len, [&](const char *obj) {
+            if (st->count >= st->max_out) return;
+            Station item;
+            if (parse_station(obj, item)) {
+                st->out[st->count++] = item;
+            }
+        });
+        return st->count < st->max_out;
+    };
+    http_get(url, on_chunk, &state);
+    return state.count;
+}
+
+#ifdef ESP_PLATFORM
+inline std::size_t fetch_stations(const char *url, Station *out, std::size_t max_out,
+                                  const en_http::FetchOptions &opts = {}) {
+    return fetch_stations_with(url, out, max_out,
+                               [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+                                   return en_http::stream_get(u, cb, ctx, opts);
+                               });
+}
+#endif
 
 }  // namespace radio_browser

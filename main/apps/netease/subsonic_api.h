@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "en_http_fetch.h"
+
 namespace subsonic {
 
 inline constexpr const char *kApiVersion = "1.16.1";
@@ -164,5 +166,98 @@ inline bool parse_playlist(const char *json_object, Playlist &out) {
     }
     return true;
 }
+
+template <typename GetFn>
+inline bool ping_with(const Config &cfg, GetFn &&http_get) {
+    char url[320] = {};
+    if (!build_ping_url(cfg, url, sizeof(url))) return false;
+    struct State {
+        char buf[512] = {};
+        std::size_t used = 0;
+    } state;
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        return en_http::append_chunk_bounded(data, len, st->buf, sizeof(st->buf), st->used);
+    };
+    if (!http_get(url, on_chunk, &state)) return false;
+    return std::strstr(state.buf, "\"status\":\"ok\"") != nullptr ||
+           std::strstr(state.buf, "\"status\": \"ok\"") != nullptr;
+}
+
+template <typename GetFn>
+inline std::size_t fetch_songs_with(const char *url, Song *out, std::size_t max_out, GetFn &&http_get) {
+    if (!url || !out || max_out == 0) return 0;
+    struct State {
+        Song *out;
+        std::size_t max_out;
+        std::size_t count = 0;
+        en_http::JsonObjectStream<1024> stream;
+    } state{out, max_out, 0, {}};
+    // {"subsonic-response":{"searchResult3":{"song":[{...}]}}} -> depth 4
+    // {"subsonic-response":{"randomSongs":{"song":[{...}]}}}   -> depth 4
+    state.stream.target_depth = 4;
+
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        st->stream.feed(data, len, [&](const char *obj) {
+            if (st->count >= st->max_out) return;
+            Song s;
+            if (parse_song(obj, s)) st->out[st->count++] = s;
+        });
+        return st->count < st->max_out;
+    };
+    http_get(url, on_chunk, &state);
+    return state.count;
+}
+
+template <typename GetFn>
+inline std::size_t fetch_playlists_with(const Config &cfg, Playlist *out, std::size_t max_out, GetFn &&http_get) {
+    char url[320] = {};
+    if (!out || max_out == 0 || !build_playlists_url(cfg, url, sizeof(url))) return 0;
+    struct State {
+        Playlist *out;
+        std::size_t max_out;
+        std::size_t count = 0;
+        en_http::JsonObjectStream<768> stream;
+    } state{out, max_out, 0, {}};
+    // {"subsonic-response":{"playlists":{"playlist":[{...}]}}} -> depth 4
+    state.stream.target_depth = 4;
+
+    auto on_chunk = [](const char *data, std::size_t len, void *ctx) -> bool {
+        auto *st = static_cast<State *>(ctx);
+        st->stream.feed(data, len, [&](const char *obj) {
+            if (st->count >= st->max_out) return;
+            Playlist pl;
+            if (parse_playlist(obj, pl)) st->out[st->count++] = pl;
+        });
+        return st->count < st->max_out;
+    };
+    http_get(url, on_chunk, &state);
+    return state.count;
+}
+
+#ifdef ESP_PLATFORM
+inline bool ping(const Config &cfg, const en_http::FetchOptions &opts = {}) {
+    return ping_with(cfg, [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+        return en_http::stream_get(u, cb, ctx, opts);
+    });
+}
+
+inline std::size_t fetch_songs(const char *url, Song *out, std::size_t max_out,
+                               const en_http::FetchOptions &opts = {}) {
+    return fetch_songs_with(url, out, max_out,
+                            [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+                                return en_http::stream_get(u, cb, ctx, opts);
+                            });
+}
+
+inline std::size_t fetch_playlists(const Config &cfg, Playlist *out, std::size_t max_out,
+                                   const en_http::FetchOptions &opts = {}) {
+    return fetch_playlists_with(cfg, out, max_out,
+                                [&](const char *u, en_http::ChunkFn cb, void *ctx) {
+                                    return en_http::stream_get(u, cb, ctx, opts);
+                                });
+}
+#endif
 
 }  // namespace subsonic
