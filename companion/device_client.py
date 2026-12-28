@@ -976,13 +976,13 @@ def capture_serial_screenshot() -> tuple[bytes | None, str]:
         import serial
         import serial.tools.list_ports
     except Exception as exc:
-        return None, f"pyserial 不可用: {exc}"
+        return None, f"pyserial unavailable: {exc}"
 
     ports = sorted(serial.tools.list_ports.comports(), key=lambda p: p.device)
     if not ports:
-        return None, "未检测到串口设备，请在手机端直接看设备或接入 USB 线后重试"
+        return None, "No serial device detected. View directly on the device or connect a USB cable and try again."
 
-    last_err = "未收到截图数据"
+    last_err = "No screenshot data received"
     for p in ports:
         try:
             ser = serial.Serial(p.device, 115200, timeout=0.5)
@@ -1023,7 +1023,7 @@ def capture_serial_screenshot() -> tuple[bytes | None, str]:
                     img = Image.frombytes("RGB", (SCREEN_W, SCREEN_H), bytes(rgb))
                     buf = io.BytesIO()
                     img.save(buf, format="PNG")
-                    return buf.getvalue(), f"已从 {p.device} 截取 240×320 实机画面"
+                    return buf.getvalue(), f"Captured 240×320 live screen from {p.device}"
         except Exception as exc:
             last_err = f"{p.device}: {exc}"
         finally:

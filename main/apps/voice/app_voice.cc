@@ -378,10 +378,10 @@ void voice_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_voice_app = {
     .id = APP_ID_VOICE,
-    .name = PASSPORT_TR("随身 AI 语音", "隨身 AI 語音"),
+    .name = PASSPORT_TR("AI Voice Mic", "AI Voice Mic"),
     .en_name = "VOICE",
-    .desc = PASSPORT_TR("上键录音\n文字输入到电脑光标处", "上鍵錄音\n文字輸入到電腦游標處"),
-    .tag = PASSPORT_TR("需电脑", "需電腦"),
+    .desc = PASSPORT_TR("Up key to record\nTypes at PC cursor", "Up key to record\nTypes at PC cursor"),
+    .tag = PASSPORT_TR("PC Req", "PC Req"),
     .theme_color = 0x4ED39A,
     .init = voice_app_init,
     .start = voice_app_start,

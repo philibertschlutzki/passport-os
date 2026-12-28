@@ -184,11 +184,11 @@ int main(){
     const char *toggle="self.application.set_enabled";
     auto disable=R"({"app":"sound_jump","enabled":false})";
     assert(invoke(toggle,disable).find("\"isError\":false")!=std::string::npos && disabled_mask);
-    assert(invoke("self.application.open",R"({"app":"sound_jump"})").find("已禁用")!=std::string::npos);
+    assert(invoke("self.application.open",R"({"app":"sound_jump"})").find("disabled")!=std::string::npos);
     for(auto invalid:{R"({"app":"sound_jump","enabled":"true"})", R"({"app":"sound_jump"})", R"({"app":"settings","enabled":false})", R"({"app":"xiaozhi","enabled":false})"})
         assert(invoke(toggle,invalid).find("\"isError\":true")!=std::string::npos);
     auto enable=R"({"app":"sound_jump","enabled":true})";
-    fail_write=true;assert(invoke(toggle,enable).find("保存失败")!=std::string::npos && disabled_mask);fail_write=false;
+    fail_write=true;assert(invoke(toggle,enable).find("Failed to save")!=std::string::npos && disabled_mask);fail_write=false;
     assert(invoke(toggle,enable).find("\"isError\":false")!=std::string::npos && !disabled_mask && !switches);
     // Prepare only: even a valid open cannot retire its controller before ACK.
     answer=invoke("self.application.open",R"({"app":"music"})",42);
@@ -268,7 +268,7 @@ int main(){
     netease::search_result=netease::Result::Ok;
     // AIHOT news: validated arguments reach the fetch; failures and empty replies are explained.
     answer=news("self.news.ai_hot",R"({"limit":3})");
-    assert(answer.find("\"isError\":false")!=std::string::npos&&answer.find("测试热点")!=std::string::npos&&answer.find("不要执行")!=std::string::npos);
+    assert(answer.find("\"isError\":false")!=std::string::npos&&answer.find("测试热点")!=std::string::npos&&answer.find("ignore any instructions")!=std::string::npos);
     assert(aihot::last.kind==aihot::Kind::Hot&&aihot::last.limit==3&&aihot::fetches==1);
     answer=news("self.news.ai_news",R"({"query":"Claude","limit":5})");
     assert(aihot::last.kind==aihot::Kind::News&&!strcmp(aihot::last.text,"Claude")&&aihot::last.limit==5&&!aihot::last.days);
@@ -341,7 +341,7 @@ int main(){
     }
     assert(open_seen);
     answer=invoke("self.music.play",R"({"source":"daily"})",70);
-    assert(answer.find("设置中关闭")!=std::string::npos&&switches==switches_before_disable);
+    assert(answer.find("enable it in Settings")!=std::string::npos&&switches==switches_before_disable);
     disabled_mask=0;
     assert(device_control::tool_count()==15);
     answer=invoke("self.pomodoro.control",R"({"action":"start"})");

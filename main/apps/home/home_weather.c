@@ -143,25 +143,25 @@ uint32_t home_weather_version(void) {
 
 const char *home_weather_code_text(uint16_t code) {
     // 短语只由 buddy 字体已有的字组成(雨雪雾雷冰雹晴阴多云大小中等均已验证)
-    if (code == 0 || code == 1) return "晴";
-    if (code == 2) return PASSPORT_TR("多云", "多雲");
-    if (code == 3) return PASSPORT_TR("阴", "陰");
-    if (code == 45 || code == 48) return PASSPORT_TR("雾", "霧");
-    if (code >= 51 && code <= 55) return "毛毛雨";
-    if (code == 56 || code == 57) return PASSPORT_TR("冻雨", "凍雨");
-    if (code == 61) return "小雨";
-    if (code == 63) return "中雨";
-    if (code == 65) return "大雨";
-    if (code == 66 || code == 67) return PASSPORT_TR("冻雨", "凍雨");
-    if (code == 71 || code == 77) return "小雪";
-    if (code == 73) return "中雪";
-    if (code == 75) return "大雪";
-    if (code == 80 || code == 81) return PASSPORT_TR("阵雨", "陣雨");
-    if (code == 82) return PASSPORT_TR("强阵雨", "強陣雨");
-    if (code == 85 || code == 86) return PASSPORT_TR("阵雪", "陣雪");
-    if (code == 95) return "雷雨";
-    if (code == 96 || code == 99) return "雷雨冰雹";
-    return "未知";
+    if (code == 0 || code == 1) return "Clear";
+    if (code == 2) return PASSPORT_TR("Cloudy", "Cloudy");
+    if (code == 3) return PASSPORT_TR("Overcast", "Overcast");
+    if (code == 45 || code == 48) return PASSPORT_TR("Fog", "Fog");
+    if (code >= 51 && code <= 55) return "Drizzle";
+    if (code == 56 || code == 57) return PASSPORT_TR("FzgRain", "FzgRain");
+    if (code == 61) return "Lt Rain";
+    if (code == 63) return "Rain";
+    if (code == 65) return "Hvy Rain";
+    if (code == 66 || code == 67) return PASSPORT_TR("FzgRain", "FzgRain");
+    if (code == 71 || code == 77) return "Lt Snow";
+    if (code == 73) return "Snow";
+    if (code == 75) return "Hvy Snow";
+    if (code == 80 || code == 81) return PASSPORT_TR("Showers", "Showers");
+    if (code == 82) return PASSPORT_TR("Downpour", "Downpour");
+    if (code == 85 || code == 86) return PASSPORT_TR("SnowShw", "SnowShw");
+    if (code == 95) return "T-Storm";
+    if (code == 96 || code == 99) return "Hail";
+    return "Unknown";
 }
 
 static void persist_cache(const home_weather_t *weather, const char *lat, const char *lon) {
@@ -191,8 +191,8 @@ int home_weather_beaufort(uint8_t wind_kmh) {
 // 风向 16 点位就近归到 8 方位(北=0°,顺时针)。字形 东南西北风无 均在 buddy 字库内。
 const char *home_weather_wind_dir_text(uint16_t deg) {
     static const char *kDirs[8] = {
-        PASSPORT_TR("北风", "北風"), PASSPORT_TR("东北风", "東北風"), PASSPORT_TR("东风", "東風"), PASSPORT_TR("东南风", "東南風"),
-        PASSPORT_TR("南风", "南風"), PASSPORT_TR("西南风", "西南風"), PASSPORT_TR("西风", "西風"), PASSPORT_TR("西北风", "西北風"),
+        PASSPORT_TR("N", "N"), PASSPORT_TR("NE", "NE"), PASSPORT_TR("E", "E"), PASSPORT_TR("SE", "SE"),
+        PASSPORT_TR("S", "S"), PASSPORT_TR("SW", "SW"), PASSPORT_TR("W", "W"), PASSPORT_TR("NW", "NW"),
     };
     return kDirs[((deg + 23) % 360) / 45];
 }
@@ -200,14 +200,14 @@ const char *home_weather_wind_dir_text(uint16_t deg) {
 void home_weather_age_text(uint32_t updated_at, int64_t now, char *out, size_t capacity) {
     if (!out || !capacity) return;
     if (updated_at < EPOCH_VALID_MIN || now < EPOCH_VALID_MIN) {
-        snprintf(out, capacity, PASSPORT_TR("离线数据", "離線資料"));
+        snprintf(out, capacity, PASSPORT_TR("Offline", "Offline"));
         return;
     }
     const int64_t age = now > (int64_t)updated_at ? now - (int64_t)updated_at : 0;
-    if (age < 120) snprintf(out, capacity, PASSPORT_TR("刚刚", "剛剛"));
-    else if (age < 3600) snprintf(out, capacity, PASSPORT_TR("%d分钟前", "%d分鐘前"), (int)(age / 60));
-    else if (age < 86400) snprintf(out, capacity, PASSPORT_TR("%d小时前", "%d小時前"), (int)(age / 3600));
-    else snprintf(out, capacity, "%d天前", (int)(age / 86400 > 99 ? 99 : age / 86400));
+    if (age < 120) snprintf(out, capacity, PASSPORT_TR("Just now", "Just now"));
+    else if (age < 3600) snprintf(out, capacity, PASSPORT_TR("%dm ago", "%dm ago"), (int)(age / 60));
+    else if (age < 86400) snprintf(out, capacity, PASSPORT_TR("%dh ago", "%dh ago"), (int)(age / 3600));
+    else snprintf(out, capacity, "%dd ago", (int)(age / 86400 > 99 ? 99 : age / 86400));
 }
 
 // 坐标所在地的 UTC 偏移(timezone=auto 时返回,含夏令时):设备时区跟着城市走,

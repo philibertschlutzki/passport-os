@@ -104,7 +104,7 @@ std::string mcp_result(const char *method,const char *json,bool *rpc_error,uint6
     if(!cJSON_IsString(name)||!cJSON_IsObject(args))return fail("Invalid tool arguments");
     const char *tool=name->valuestring;
     if(!std::strncmp(tool,"self.reminder.",14)&&!app_registry_enabled(APP_ID_REMINDERS))
-        return fail(PASSPORT_TR("备忘提醒已在设置中关闭，请先在设置里开启", "備忘提醒已停用，請先在設定中開啟"));
+        return fail(PASSPORT_TR("Reminders disabled in Settings", "Reminders disabled in Settings"));
     const std::string device_reply=device_control::call(tool,args,token);
     if (!device_reply.empty()) return device_reply;
     const std::string list_reply=lists::call(tool,args);if(!list_reply.empty())return list_reply;
@@ -117,38 +117,38 @@ std::string mcp_result(const char *method,const char *json,bool *rpc_error,uint6
         cJSON_AddNumberToObject(value.get(),"utc_offset_minutes",time_sync_tz_offset_sec()/60);
         cJSON_AddNumberToObject(value.get(),"capacity",kCapacity);
     }else if(!std::strcmp(tool,"self.reminder.create")) {
-        if(!fields(args,{"title","delay_seconds","due_local","repeat","weekday"}))return fail("存在无效或重复的提醒参数");
+        if(!fields(args,{"title","delay_seconds","due_local","repeat","weekday"}))return fail("Invalid or duplicate args");
         const auto *title=cJSON_GetObjectItem(args,"title");
         const auto *delay=cJSON_GetObjectItem(args,"delay_seconds");
         const auto *local=cJSON_GetObjectItem(args,"due_local");
-        if(!cJSON_IsString(title)||bool(delay)==bool(local))return fail("请提供事项和唯一一种时间；时间不明确时先询问用户");
+        if(!cJSON_IsString(title)||bool(delay)==bool(local))return fail("Provide title and one time field");
         int64_t due=0;
-        if(delay){if(!integer(delay,5,kMaxAhead))return fail("延迟必须为五秒到一年之间的整数秒");due=time(nullptr)+static_cast<int64_t>(delay->valuedouble);}
-        else if(!cJSON_IsString(local)||!parse_local(local->valuestring,time_sync_tz_offset_sec(),&due))return fail("日期格式错误，请使用设备本地 YYYY-MM-DD HH:MM");
+        if(delay){if(!integer(delay,5,kMaxAhead))return fail("delay_seconds: 5 to 31536000");due=time(nullptr)+static_cast<int64_t>(delay->valuedouble);}
+        else if(!cJSON_IsString(local)||!parse_local(local->valuestring,time_sync_tz_offset_sec(),&due))return fail("Use local YYYY-MM-DD HH:MM");
         RepeatRule rule{};
-        if(!rule_arg(args,due,&rule)||(rule.days&&delay))return fail("重复提醒需匹配规则的未来首次日期；每周需指定周几，工作日为周一至周五");
+        if(!rule_arg(args,due,&rule)||(rule.days&&delay))return fail("Repeat must match first due date");
         uint32_t id=0;const char *error=nullptr;
         if(!create_repeating(title->valuestring,due,rule,&id,&error))return fail(error);
-        Record saved{};if(!get(id,&saved))return fail("保存结果读取失败，请查询提醒列表");
+        Record saved{};if(!get(id,&saved))return fail("Saved; re-read reminder list");
         cJSON_AddBoolToObject(value.get(),"saved",true);record_json(value.get(),saved);
     }else if(!std::strcmp(tool,"self.reminder.update")) {
-        if(!fields(args,{"id","title","due_local","repeat","weekday"}))return fail("存在无效或重复的修改参数");
+        if(!fields(args,{"id","title","due_local","repeat","weekday"}))return fail("Invalid or duplicate edit args");
         const auto *id=cJSON_GetObjectItemCaseSensitive(args,"id"),*title=cJSON_GetObjectItemCaseSensitive(args,"title");
         const auto *local=cJSON_GetObjectItemCaseSensitive(args,"due_local"),*repeat=cJSON_GetObjectItemCaseSensitive(args,"repeat");
         const auto *weekday=cJSON_GetObjectItemCaseSensitive(args,"weekday");
-        if(!integer(id,1,UINT32_MAX)||(!title&&!local&&!repeat)||(title&&!cJSON_IsString(title))||(weekday&&!repeat))return fail("请提供有效编号及要修改的内容或时间");
+        if(!integer(id,1,UINT32_MAX)||(!title&&!local&&!repeat)||(title&&!cJSON_IsString(title))||(weekday&&!repeat))return fail("Provide valid id and field");
         int64_t due=0;
-        if((repeat&&!local)||(local&&(!cJSON_IsString(local)||!parse_local(local->valuestring,time_sync_tz_offset_sec(),&due))))return fail("请提供有效的未来首次提醒日期");
-        RepeatRule rule{};if(repeat&&!rule_arg(args,due,&rule))return fail("重复规则与首次提醒日期不一致");
+        if((repeat&&!local)||(local&&(!cJSON_IsString(local)||!parse_local(local->valuestring,time_sync_tz_offset_sec(),&due))))return fail("Provide valid future due_local");
+        RepeatRule rule{};if(repeat&&!rule_arg(args,due,&rule))return fail("Repeat rule mismatches due date");
         const char *error=nullptr;const uint32_t number=static_cast<uint32_t>(id->valuedouble);
         if(!update(number,title?title->valuestring:nullptr,due,repeat?&rule:nullptr,&error))return fail(error);
-        Record saved{};if(!get(number,&saved))return fail(PASSPORT_TR("请查询确认修改结果", "請查詢確認修改結果"));
+        Record saved{};if(!get(number,&saved))return fail(PASSPORT_TR("Re-read to confirm edit", "Re-read to confirm edit"));
         cJSON_AddBoolToObject(value.get(),"saved",true);record_json(value.get(),saved);
     }else if(!std::strcmp(tool,"self.reminder.list")) {
         const auto *offset=cJSON_GetObjectItem(args,"offset");
         if(offset&&!integer(offset,0,kCapacity))return fail("Invalid list offset");
         // Bounded heap buffer; don't put 2240 B on the voice control stack.
-        std::unique_ptr<Record[]> rows(new(std::nothrow) Record[kCapacity]);if(!rows)return fail(PASSPORT_TR("内存不足，请稍后重试", "記憶體不足，請稍後重試"));
+        std::unique_ptr<Record[]> rows(new(std::nothrow) Record[kCapacity]);if(!rows)return fail(PASSPORT_TR("Low memory, retry later", "Low memory, retry later"));
         const size_t n=list(rows.get(),kCapacity),start=offset?static_cast<size_t>(offset->valuedouble):0;
         cJSON_AddNumberToObject(value.get(),"total",n);cJSON *items=cJSON_AddArrayToObject(value.get(),"reminders");
         for(size_t i=start;i<n&&i<start+5;++i) {
@@ -161,10 +161,10 @@ std::string mcp_result(const char *method,const char *json,bool *rpc_error,uint6
         const auto *id=cJSON_GetObjectItem(args,"id");if(!integer(id,1,UINT32_MAX))return fail("Invalid reminder id");
         const char *error=nullptr;
         const uint32_t number=static_cast<uint32_t>(id->valuedouble);Record before{};
-        if(!get(number,&before))return fail(PASSPORT_TR("这条提醒已不存在", "這條提醒已不存在"));
+        if(!get(number,&before))return fail(PASSPORT_TR("Reminder not found", "Reminder not found"));
         const bool erase=!std::strcmp(tool,"self.reminder.delete");
         const auto *expected=cJSON_GetObjectItemCaseSensitive(args,"expected_due");
-        if((expected&&!integer(expected,1700000000,4102444800LL))||(!erase&&before.repeat.days&&!expected))return fail(PASSPORT_TR("重复提醒请先查询并提供 due_unix 作为 expected_due，避免误完成下一次", "重複提醒請先查詢並提供 due_unix 作為 expected_due，避免誤完成下一次"));
+        if((expected&&!integer(expected,1700000000,4102444800LL))||(!erase&&before.repeat.days&&!expected))return fail(PASSPORT_TR("Repeat needs due_unix as expected_due", "Repeat needs due_unix as expected_due"));
         if(!change(number,erase,0,&error,expected?static_cast<int64_t>(expected->valuedouble):0))return fail(error);
         cJSON_AddBoolToObject(value.get(),"success",true);
         if(!erase){Record after{};if(get(number,&after))record_json(value.get(),after);}

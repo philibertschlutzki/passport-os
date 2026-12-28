@@ -62,11 +62,11 @@ void home_clock_format_date(char *buf, size_t cap) {
     time_t t = time(NULL) + (time_t)time_sync_tz_offset_sec();
     struct tm tm;
     gmtime_r(&t, &tm);
-    snprintf(buf, cap, "%02d月%02d日", tm.tm_mon + 1, tm.tm_mday);
+    snprintf(buf, cap, "%02d/%02d", tm.tm_mon + 1, tm.tm_mday);
 }
 
 void home_clock_format_weekday(char *buf, size_t cap) {
-    static const char *kWeek[] = {PASSPORT_TR("周日", "週日"), PASSPORT_TR("周一", "週一"), PASSPORT_TR("周二", "週二"), PASSPORT_TR("周三", "週三"), PASSPORT_TR("周四", "週四"), PASSPORT_TR("周五", "週五"), PASSPORT_TR("周六", "週六")};
+    static const char *kWeek[] = {PASSPORT_TR("Sun", "Sun"), PASSPORT_TR("Mon", "Mon"), PASSPORT_TR("Tue", "Tue"), PASSPORT_TR("Wed", "Wed"), PASSPORT_TR("Thu", "Thu"), PASSPORT_TR("Fri", "Fri"), PASSPORT_TR("Sat", "Sat")};
     if (!buf || cap < 8) return;
     if (!home_clock_valid()) {
         snprintf(buf, cap, "----");

@@ -337,7 +337,7 @@ class TelemetryTests(unittest.TestCase):
             tel.record({"battery": bat, "rssi": -60}, now=t0 + i * 120)
         self.assertEqual(len(notes), 2)
         self.assertIn("20%", notes[0][1])
-        self.assertIn("严重", notes[1][0])
+        self.assertIn("critically low", notes[1][0])
         # Small bounce does not re-alert; recharge past threshold + 5 re-arms.
         tel.record({"battery": 11, "rssi": -60}, now=t0 + 3000)
         tel.record({"battery": 9, "rssi": -60}, now=t0 + 3100)

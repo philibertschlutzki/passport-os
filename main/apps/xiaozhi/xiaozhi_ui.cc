@@ -52,7 +52,7 @@ lv_timer_t *s_volume_timer = nullptr;
 lv_timer_t *s_status_timer = nullptr;
 ui_pixel_battery_t s_battery{};
 lv_obj_t *s_wifi_bars[3]{};
-const char *s_default_hint = PASSPORT_TR("确定说话 · 上下音量", "確定說話 · 上下音量");
+const char *s_default_hint = PASSPORT_TR("OK speak · Up/Dn vol", "OK speak · Up/Dn vol");
 
 // 文本内容也只在持锁时读写，避免与 lv_label 生命周期脱节。
 std::string s_user_text;
@@ -428,7 +428,7 @@ lv_obj_t *soft_box(int x, int y, int w, int h, int radius, uint32_t color, lv_op
 }
 
 void build_soft() {
-    s_screen = ui_soft_page("小智 AI", s_wifi_bars, &s_battery);
+    s_screen = ui_soft_page("Xiaozhi AI", s_wifi_bars, &s_battery);
     refresh_status_bar();
 
     constexpr int cx = 120, cy = 105;
@@ -442,7 +442,7 @@ void build_soft() {
 
     s_badge_color = kAmberAccent;
     s_dot = soft_box(0, 0, 8, 8, 4, s_badge_color, LV_OPA_COVER);
-    s_status_label = ui_pixel_label(s_screen, PASSPORT_TR("准备中...", "準備中..."), &buddy_font_16, kTextMain);
+    s_status_label = ui_pixel_label(s_screen, PASSPORT_TR("Preparing...", "Preparing..."), &buddy_font_16, kTextMain);
     lv_label_set_long_mode(s_status_label, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_height(s_status_label, 20);
 
@@ -455,15 +455,15 @@ void build_soft() {
     s_user_text_label = ui_pixel_label(s_msg_container, "", &buddy_font_16, kTextMain);
     lv_label_set_long_mode(s_user_text_label, LV_LABEL_LONG_WRAP);
     lv_obj_add_flag(s_user_text_label, LV_OBJ_FLAG_HIDDEN);
-    s_ai_text_label = ui_pixel_label(s_msg_container, PASSPORT_TR("确定开始说话\n再按确定结束", "確定開始說話\n再按確定結束"),
+    s_ai_text_label = ui_pixel_label(s_msg_container, PASSPORT_TR("Press OK to speak\nOK again to stop", "Press OK to speak\nOK again to stop"),
                                      &buddy_font_16, kTextMain);
     lv_label_set_long_mode(s_ai_text_label, LV_LABEL_LONG_WRAP);
 
     s_wave = soft_box(0, 0, 6 * face::kWaveBars, 20, 0, 0, LV_OPA_TRANSP);
     lv_obj_add_event_cb(s_wave, draw_wave, LV_EVENT_DRAW_MAIN, nullptr);
 
-    s_default_hint = PASSPORT_TR("确定说话 · 上下音量", "確定說話 · 上下音量");
-    s_hint_label = ui_soft_footer(s_screen, s_default_hint, PASSPORT_TR("长按确定返回", "長按確定返回"));
+    s_default_hint = PASSPORT_TR("OK speak · Up/Dn vol", "OK speak · Up/Dn vol");
+    s_hint_label = ui_soft_footer(s_screen, s_default_hint, PASSPORT_TR("Hold OK back", "Hold OK back"));
     start_timers();
     soft_conversation_layout();
 }
@@ -518,7 +518,7 @@ void ui_init() {
 
     s_header = ui_pixel_top_bar(s_screen);
     ui_pixel_wifi_bars_create(s_header, UI_STATUS_WIFI_X, 18, s_wifi_bars);
-    s_title_label = ui_pixel_label(s_header, "小智 AI", &buddy_font_16, UI_TEXT);
+    s_title_label = ui_pixel_label(s_header, "Xiaozhi AI", &buddy_font_16, UI_TEXT);
     lv_obj_align(s_title_label, LV_ALIGN_LEFT_MID, 42, 0);
     s_battery = ui_pixel_battery_create(s_header, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
     refresh_status_bar();
@@ -550,7 +550,7 @@ void ui_init() {
     lv_obj_set_style_text_color(s_status_label, lv_color_hex(kTextMain), 0);
     lv_label_set_long_mode(s_status_label, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_size(s_status_label, 216 - face::kMiniW - 8, 20);
-    lv_label_set_text(s_status_label, PASSPORT_TR("准备中...", "準備中..."));
+    lv_label_set_text(s_status_label, PASSPORT_TR("Preparing...", "Preparing..."));
     lv_obj_align(s_status_label, LV_ALIGN_LEFT_MID, face::kMiniW + 8, 0);
 
     // Keep the conversation open and reserve the shared two-line key footer.
@@ -590,7 +590,7 @@ void ui_init() {
     lv_obj_set_style_text_color(s_ai_text_label, lv_color_hex(kTextMain), 0);
     lv_label_set_long_mode(s_ai_text_label, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(s_ai_text_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(s_ai_text_label, PASSPORT_TR("确定开始说话\n再按确定结束", "確定開始說話\n再按確定結束"));
+    lv_label_set_text(s_ai_text_label, PASSPORT_TR("Press OK to speak\nOK again to stop", "Press OK to speak\nOK again to stop"));
 
     s_companion = lv_obj_create(s_screen);
     lv_obj_remove_style_all(s_companion);
@@ -600,8 +600,8 @@ void ui_init() {
     lv_obj_add_event_cb(s_companion, draw_companion, LV_EVENT_DRAW_MAIN, nullptr);
     show_companion(true);
 
-    s_default_hint = PASSPORT_TR("确定说话 · 上下音量", "確定說話 · 上下音量");
-    s_hint_label = ui_pixel_footer(s_screen, s_default_hint, PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
+    s_default_hint = PASSPORT_TR("OK speak · Up/Dn vol", "OK speak · Up/Dn vol");
+    s_hint_label = ui_pixel_footer(s_screen, s_default_hint, PASSPORT_TR("Hold OK back", "Hold OK back"), &buddy_font_16);
     start_timers();
 
     bsp_lvgl_unlock();
@@ -661,9 +661,9 @@ void ui_set_state(State state) {
     conversation_layout();
     scroll_to_bottom_locked();
     if (s_companion) lv_obj_invalidate(s_companion);  // palette may change (error eyes)
-    s_default_hint = state == State::Listening ? PASSPORT_TR("确定结束 · 上下音量", "確定結束 · 上下音量") :
+    s_default_hint = state == State::Listening ? PASSPORT_TR("OK stop · Up/Dn vol", "OK stop · Up/Dn vol") :
                      state == State::Speaking || state == State::Thinking ?
-                     PASSPORT_TR("确定停止 · 上下音量", "確定停止 · 上下音量") : PASSPORT_TR("确定说话 · 上下音量", "確定說話 · 上下音量");
+                     PASSPORT_TR("OK stop · Up/Dn vol", "OK stop · Up/Dn vol") : PASSPORT_TR("OK speak · Up/Dn vol", "OK speak · Up/Dn vol");
     ui_pixel_label_set_text(s_hint_label, s_default_hint);
     ui_pixel_text_color(s_status_label,
         state == State::Error || state == State::Disconnected ? UI_DANGER :
@@ -673,34 +673,34 @@ void ui_set_state(State state) {
     case State::Disconnected:
         set_badge_color(kRedAccent);
         if (!WifiManager::GetInstance().IsConnected()) {
-            set_status(PASSPORT_TR("Wi-Fi 未连接，请配网", "Wi-Fi 未連線，請先設定"));
+            set_status(PASSPORT_TR("No Wi-Fi, connect first", "No Wi-Fi, connect first"));
         } else {
-            set_status(PASSPORT_TR("未连接 · 确定重试", "未連線 · 確定重試"));
+            set_status(PASSPORT_TR("Offline · OK retry", "Offline · OK retry"));
         }
         break;
     case State::Connecting:
         set_badge_color(kAmberAccent);
-        set_status(PASSPORT_TR("正在连接小智", "正在連線小智"));
+        set_status(PASSPORT_TR("Connecting...", "Connecting..."));
         break;
     case State::Idle:
         set_badge_color(kGreenAccent);
-        set_status(PASSPORT_TR("准备就绪", "準備就緒"));
+        set_status(PASSPORT_TR("Ready", "Ready"));
         break;
     case State::Listening:
         set_badge_color(kUserBlue);
-        set_status(PASSPORT_TR("正在聆听", "正在聆聽"));
+        set_status(PASSPORT_TR("Listening", "Listening"));
         break;
     case State::Thinking:
         set_badge_color(kAmberAccent);
-        set_status("正在思考");
+        set_status("Thinking");
         break;
     case State::Speaking:
         set_badge_color(kGreenAccent);
-        set_status(PASSPORT_TR("正在回复", "正在回覆"));
+        set_status(PASSPORT_TR("Speaking", "Speaking"));
         break;
     case State::Error:
         set_badge_color(kRedAccent);
-        set_status(PASSPORT_TR("服务异常 · 确定重试", "服務異常 · 確定重試"));
+        set_status(PASSPORT_TR("Error · OK retry", "Error · OK retry"));
         break;
     }
 
@@ -722,7 +722,7 @@ void ui_set_status_text(const std::string &text) {
 void ui_set_user_text(const std::string &text) {
     if (!begin_update(200)) return;
     lv_obj_remove_flag(s_user_text_label, LV_OBJ_FLAG_HIDDEN);
-    s_user_text = s_wave ? "" : PASSPORT_TR("你说: ", "你說: ");
+    s_user_text = s_wave ? "" : PASSPORT_TR("You: ", "You: ");
     passport::append_utf8_tail(s_user_text, passport::fold_display_text(text), kMaxTextBytes);
     lv_label_set_text(s_user_text_label, s_user_text.c_str());
     conversation_layout();
@@ -736,7 +736,7 @@ void ui_set_ai_text(const std::string &text) {
     const std::string folded = passport::fold_display_text(text);
     const auto tail = passport::utf8_tail(folded, kMaxTextBytes);
     s_ai_reply_buffer.assign(tail.data(), tail.size());
-    std::string display = (s_wave ? "" : "小智: ") + s_ai_reply_buffer;
+    std::string display = (s_wave ? "" : "AI: ") + s_ai_reply_buffer;
     lv_label_set_text(s_ai_text_label, display.c_str());
     conversation_layout();
     scroll_to_bottom_locked();
@@ -748,7 +748,7 @@ void ui_append_ai_text(const std::string &text) {
     lv_obj_remove_flag(s_ai_text_label, LV_OBJ_FLAG_HIDDEN);
 
     passport::append_utf8_tail(s_ai_reply_buffer, passport::fold_display_text(text), kMaxTextBytes);
-    std::string display = (s_wave ? "" : "小智: ") + s_ai_reply_buffer;
+    std::string display = (s_wave ? "" : "AI: ") + s_ai_reply_buffer;
     lv_label_set_text(s_ai_text_label, display.c_str());
     conversation_layout();
     scroll_to_bottom_locked();
@@ -763,7 +763,7 @@ void ui_set_hint(const std::string &text) {
 
 void ui_set_volume(unsigned percent) {
     if (!begin_update(200)) return;
-    lv_label_set_text_fmt(s_hint_label, "音量 %u%%", percent);
+    lv_label_set_text_fmt(s_hint_label, "Vol %u%%", percent);
     if (s_volume_timer) {
         lv_timer_reset(s_volume_timer);
     } else {
@@ -799,7 +799,7 @@ static void rebuild_for_theme() {
     const bool shown = lv_screen_active() == old;
     const State state = s_face_state;
     const std::string status = lv_label_get_text(s_status_label);
-    const std::string old_prefix = s_wave ? "" : PASSPORT_TR("你说: ", "你說: ");
+    const std::string old_prefix = s_wave ? "" : PASSPORT_TR("You: ", "You: ");
     std::string user = s_user_text.size() >= old_prefix.size() ? s_user_text.substr(old_prefix.size()) : std::string();
     std::string reply = s_ai_reply_buffer;
     s_screen = nullptr;  // keep the visible page until the new one is loaded

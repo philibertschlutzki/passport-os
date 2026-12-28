@@ -334,22 +334,22 @@ def download_app_image(
 ) -> Path:
     """Download the release app image and verify its size and SHA256. Raises on failure."""
     if not info.get("sha256"):
-        raise ValueError("该版本没有提供 SHA256 校验值，为安全起见不下载。请在 Release 中附上 SHA256.txt。")
+        raise ValueError("This release does not provide a SHA256 checksum, so downloading was skipped for safety. Please attach SHA256.txt to the Release.")
     url = str(info.get("download_url") or "")
     if not url.startswith("https://github.com/"):
-        raise ValueError("固件下载地址无效")
+        raise ValueError("Invalid firmware download URL")
     name = str(info.get("asset_name") or "")
     if not APP_ASSET.match(name):
-        raise ValueError("固件文件名无效")
+        raise ValueError("Invalid firmware filename")
     expected = int(info.get("size") or 0)
     if not 0 < expected <= APP_MAX_SIZE:
-        raise ValueError("固件大小异常")
+        raise ValueError("Invalid firmware size")
     return _download(info, dest_dir, cancelled, progress, opener)
 
 
 def download_studio(info, dest_dir, progress, opener=_open):
     if not _valid_release(info, STUDIO_REPO, "studio"):
-        raise ValueError("客户端更新包信息不匹配")
+        raise ValueError("Client update package information does not match")
     return _download(info, dest_dir, lambda: False, progress, opener)
 
 
@@ -364,20 +364,20 @@ def _download(info, dest_dir, cancelled, progress, opener):
         with opener(url) as resp, open(partial, "wb") as out:
             while True:
                 if cancelled():
-                    raise InterruptedError("操作已取消")
+                    raise InterruptedError("Operation cancelled")
                 chunk = resp.read(64 * 1024)
                 if not chunk:
                     break
                 done += len(chunk)
                 if done > expected:
-                    raise ValueError("下载内容超过声明的大小")
+                    raise ValueError("Downloaded content exceeds declared size")
                 digest.update(chunk)
                 out.write(chunk)
                 progress(done, expected)
         if done != expected:
-            raise ValueError(f"下载不完整（{done:,} / {expected:,} B），请检查网络后重试")
+            raise ValueError(f"Download incomplete ({done:,} / {expected:,} B). Please check your network and try again.")
         if digest.hexdigest() != info["sha256"]:
-            raise ValueError("下载文件 SHA256 校验失败，已丢弃")
+            raise ValueError("Downloaded file failed SHA256 verification and was discarded")
         os.replace(partial, final)
     finally:
         if partial.exists():

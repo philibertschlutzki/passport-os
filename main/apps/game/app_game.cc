@@ -80,7 +80,7 @@ constexpr int kMouthW = 7;
 constexpr int kTongueX = 14;
 constexpr int kTongueYBase = 8;
 
-// 气泡阈值(推力 0..255):>60 出"汪!",≥180 升级"汪汪!"(原值一致)。
+// 气泡阈值(推力 0..255):>60 出"Arf!",≥180 升级"Woof!"(原值一致)。
 constexpr int kBarkSoft = 60;
 constexpr int kBarkLoud = 180;
 
@@ -103,9 +103,9 @@ constexpr int kVuH = 244;    // 34..278,不压到草地(GC_GROUND_Y=284)
 constexpr int kVuStep = 6;   // 高度量化步长,减少无意义的重绘
 
 // 提示语(单行,不换行 —— 原来 13 个汉字宽 221px 超过 216 会折成两行压在草地上)
-constexpr char kHintPlay[] = PASSPORT_TR("出声升 · 安静降 · 确定跳", "出聲升 · 安靜降 · 確定跳");
-constexpr char kHintDead[] = PASSPORT_TR("确定再来 · 长按确定返回", "確定再來 · 長按確定返回");
-constexpr char kHintReady[] = PASSPORT_TR("确定开始 · 长按确定返回", "確定開始 · 長按確定返回");
+constexpr char kHintPlay[] = PASSPORT_TR("Speak up · Quiet dn · OK hop", "Speak up · Quiet dn · OK hop");
+constexpr char kHintDead[] = PASSPORT_TR("OK retry · Hold OK back", "OK retry · Hold OK back");
+constexpr char kHintReady[] = PASSPORT_TR("OK start · Hold OK back", "OK start · Hold OK back");
 
 // ---------------------------------------------------------------------------
 // 配色(沿用整机像素风色板)
@@ -125,7 +125,7 @@ constexpr uint32_t kTongue = 0xFF6B8B;   // 粉舌头
 // ---------------------------------------------------------------------------
 
 // lv_label_set_text() 内部没有"和当前文本相同就直接返回"的短路:每次调用都会
-// lv_free 旧串 → lv_malloc 新串 → 全文重新排版 → invalidate。原来"汪!"气泡每帧
+// lv_free 旧串 → lv_malloc 新串 → 全文重新排版 → invalidate。原来"Arf!"气泡每帧
 // 无条件调用一次(30 次/秒),既制造堆碎片又反复触发布局。这里在调用前先比对。
 struct TextCache {
     char text[48];
@@ -292,7 +292,7 @@ void build_dead_panel(lv_obj_t *parent) {
         : static_cast<lv_border_side_t>(LV_BORDER_SIDE_TOP | LV_BORDER_SIDE_BOTTOM), 0);
     lv_obj_set_style_border_color(panel, lv_color_hex(UI_BORDER), 0);
 
-    lv_obj_t *title = px_label(panel, PASSPORT_TR("再来一局？", "再來一局？"), &ui_font_20, UI_TEXT,
+    lv_obj_t *title = px_label(panel, PASSPORT_TR("Play again?", "Play again?"), &ui_font_20, UI_TEXT,
                                LV_TEXT_ALIGN_CENTER);
     lv_obj_set_width(title, 210);
     lv_obj_set_pos(title, 3, 10);
@@ -302,12 +302,12 @@ void build_dead_panel(lv_obj_t *parent) {
     lv_obj_set_width(s_dead_score, 210);
     lv_obj_set_pos(s_dead_score, 3, 34);
 
-    s_dead_best = px_label(panel, PASSPORT_TR("最高纪录 0", "最高紀錄 0"), &buddy_font_16, UI_SUB,
+    s_dead_best = px_label(panel, PASSPORT_TR("Best 0", "Best 0"), &buddy_font_16, UI_SUB,
                            LV_TEXT_ALIGN_CENTER);
     lv_obj_set_width(s_dead_best, 210);
     lv_obj_set_pos(s_dead_best, 3, 82);
 
-    s_dead_rating = px_label(panel, PASSPORT_TR("轻声挑战，下次再试", "輕聲挑戰，下次再試"), &buddy_font_16, UI_TEXT,
+    s_dead_rating = px_label(panel, PASSPORT_TR("Soft bark, try again", "Soft bark, try again"), &buddy_font_16, UI_TEXT,
                              LV_TEXT_ALIGN_CENTER);
     lv_obj_set_width(s_dead_rating, 210);
     lv_obj_set_pos(s_dead_rating, 3, 112);
@@ -466,15 +466,15 @@ void on_dead() {
     char line[24];
     std::snprintf(line, sizeof(line), "%d", score);
     lv_label_set_text(s_dead_score, line);
-    std::snprintf(line, sizeof(line), PASSPORT_TR("最高纪录 %d", "最高紀錄 %d"), s_best);
+    std::snprintf(line, sizeof(line), PASSPORT_TR("Best %d", "Best %d"), s_best);
     lv_label_set_text(s_dead_best, line);
 
     // 抽象段位评级(沿用原四档,补一档 20 分彩蛋,强化成就感)
-    const char *rating = PASSPORT_TR("轻声挑战，下次再试", "輕聲挑戰，下次再試");
-    if (score >= 20) rating = PASSPORT_TR("全小区的狗都跟着你叫", "全社區的狗都跟著你叫");
-    else if (score >= 10) rating = PASSPORT_TR("纯种哮天犬现世", "純種哮天犬現世");
-    else if (score >= 5) rating = PASSPORT_TR("保安已被你惊动", "保全已被你驚動");
-    else if (score >= 2) rating = PASSPORT_TR("单身狗·很有精神", "單身狗·很有精神");
+    const char *rating = PASSPORT_TR("Soft bark, try again", "Soft bark, try again");
+    if (score >= 20) rating = PASSPORT_TR("Neighborhood chorus!", "Neighborhood chorus!");
+    else if (score >= 10) rating = PASSPORT_TR("Legendary bark master!", "Legendary bark master!");
+    else if (score >= 5) rating = PASSPORT_TR("Security heard that!", "Security heard that!");
+    else if (score >= 2) rating = PASSPORT_TR("Spirited pup!", "Spirited pup!");
     if (s_dead_rating) lv_label_set_text(s_dead_rating, rating);
 
     // 死亡演出:先张嘴"呜"着往下坠,结算面板等坠完再滑入(内容已填好)
@@ -486,7 +486,7 @@ void on_dead() {
     s_last_mouth_h = kMouthMaxH;
     lv_obj_set_y(s_dog_ear, 3);      // 耳朵彻底耷拉
     s_last_ear_y = 3;
-    update_bark(PASSPORT_TR("呜!!", "嗚!!"), s_dog_y);
+    update_bark(PASSPORT_TR("Whine!", "Whine!"), s_dog_y);
     set_hint(kHintDead); /* 明确告诉玩家怎么继续,免得以为死机 */
     if (kSfxEnabled) game_sfx_play(new_best ? GS_BEST : GS_DEAD);
 
@@ -542,8 +542,8 @@ void playing_tick() {
 
     // 叫声弹幕气泡(P1:只在跨档位时改文本,不再每帧 malloc+重排)
     const char *bark = "";
-    if (thrust >= kBarkLoud) bark = "汪汪!";
-    else if (thrust > kBarkSoft) bark = "汪!";
+    if (thrust >= kBarkLoud) bark = "Woof!";
+    else if (thrust > kBarkSoft) bark = "Arf!";
     update_bark(bark, dog_y);
 
     update_vu(thrust);
@@ -581,7 +581,7 @@ void dead_tick() {
         const int floor_y = GC_GROUND_Y - GC_BIRD_H;
         if (y > floor_y) y = floor_y;
         set_dog_y(y);
-        update_bark(PASSPORT_TR("呜!!", "嗚!!"), y);
+        update_bark(PASSPORT_TR("Whine!", "Whine!"), y);
         if (s_dying == 0) s_panel_anim = kPanelAnimFrames;
     }
 }
@@ -643,7 +643,7 @@ void build_ui() {
     ui_pixel_background(s_screen);
 
     lv_obj_t *bar = ui_pixel_top_bar(s_screen);
-    lv_obj_t *title = px_label(bar, PASSPORT_TR("你在狗叫什么", "你在狗叫什麼"), &buddy_font_16, UI_TEXT,
+    lv_obj_t *title = px_label(bar, PASSPORT_TR("Bark Jump", "Bark Jump"), &buddy_font_16, UI_TEXT,
                                LV_TEXT_ALIGN_LEFT);
     ui_pixel_status_text_align(title, 12, 96, LV_TEXT_ALIGN_LEFT);
     s_score_lbl = px_label(bar, "0", &lv_font_montserrat_14, UI_YELLOW,
@@ -775,9 +775,9 @@ static void game_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_game_app = {
     .id = APP_ID_GAME,
-    .name = PASSPORT_TR("你在狗叫什么", "你在狗叫什麼"),
+    .name = PASSPORT_TR("Bark Jump", "Bark Jump"),
     .en_name = "WHY BARKING",
-    .desc = PASSPORT_TR("出声上升，安静下降\n用声音越过障碍", "出聲上升，安靜下降\n用聲音越過障礙"),
+    .desc = PASSPORT_TR("Speak to rise, quiet to fall\nVoice-controlled flyer", "Speak to rise, quiet to fall\nVoice-controlled flyer"),
     .tag = "DOG",
     .theme_color = 0xEEA438,
     .init = game_init,

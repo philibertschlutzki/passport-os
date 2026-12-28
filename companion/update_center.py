@@ -94,9 +94,9 @@ class UpdateCenter:
         found = {k: v for k, v in self._available(self.device.snapshot()).items() if self.seen.get(k) != v}
         if not found:
             return
-        labels = {"studio": "桌面客户端", "firmware": "设备固件"}
+        labels = {"studio": "Desktop Client", "firmware": "Device Firmware"}
         try:
-            self.notify(next(iter(found)), "、".join(f"{labels[k]} {v}" for k, v in found.items()))
+            self.notify(next(iter(found)), ", ".join(f"{labels[k]} {v}" for k, v in found.items()))
         except Exception:
             return
         self.seen.update(found)
@@ -115,11 +115,11 @@ class UpdateCenter:
                     or body.get("confirmed") is not True or not result.get("ok")
                     or not is_newer(info.get("version"), STUDIO_VERSION)
                     or info.get("sha256") != body.get("sha256") or info["version"] != body.get("version")):
-                return {"ok": False, "message": "请在 Windows 便携版中重新检查并确认更新。"}
+                return {"ok": False, "message": "Please re-check and confirm the update in the Windows portable version."}
             if not self.flasher.reserve_for_studio(True):
-                return {"ok": False, "message": "请等待当前升级或备份完成。"}
+                return {"ok": False, "message": "Please wait for the current upgrade or backup to finish."}
             self.installing = True
-            self.message = "正在核对已确认的版本…"
+            self.message = "Verifying confirmed version…"
             threading.Thread(target=self._install, args=((info["version"], info["sha256"]),),
                              name="studio-install", daemon=True).start()
             return {"ok": True}
@@ -127,12 +127,12 @@ class UpdateCenter:
     def _install(self, expected):
         try:
             prepare(expected, lambda msg: setattr(self, "message", msg), self.directory)
-            self.message = "自检通过，正在重启…"
+            self.message = "Self-check passed. Restarting…"
             self.quit()
             return
         except ValueError as exc:
             self.message = str(exc)
         except Exception:
-            self.message = "更新失败，已保留当前版本。请检查网络、目录写入权限和可用空间。"
+            self.message = "Update failed; current version kept. Please check your network, folder write permissions, and free space."
         self.installing = False
         self.flasher.reserve_for_studio(False)

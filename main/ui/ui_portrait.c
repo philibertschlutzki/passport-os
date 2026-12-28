@@ -21,13 +21,13 @@ uint32_t ui_theme_portrait_theme_color(ui_theme_t theme, uint8_t level)
 const char *ui_theme_name(ui_theme_t theme)
 {
     switch (theme) {
-        case UI_THEME_TRAVEL: return PASSPORT_TR("旅行仪器", "旅行儀器");
-        case UI_THEME_PLAYFUL: return "像素白";
-        case UI_THEME_NEON: return "霓虹黑";
-        case UI_THEME_STUDIO: return "曜石工坊";
-        case UI_THEME_DAY: return "日光";
-        case UI_THEME_NIGHT: return PASSPORT_TR("静夜", "靜夜");
-        default: return PASSPORT_TR("经典绿", "經典綠");
+        case UI_THEME_TRAVEL: return PASSPORT_TR("Travel", "Travel");
+        case UI_THEME_PLAYFUL: return "Pixel";
+        case UI_THEME_NEON: return "Neon";
+        case UI_THEME_STUDIO: return "Studio";
+        case UI_THEME_DAY: return "Day";
+        case UI_THEME_NIGHT: return PASSPORT_TR("Night", "Night");
+        default: return PASSPORT_TR("Classic", "Classic");
     }
 }
 
@@ -47,7 +47,7 @@ ui_portrait_style_t ui_portrait_style_get(size_t index)
     if (index >= ui_portrait_style_count()) return style;
     style.id = (uint8_t)index;
     if (index == 0) {
-        style.label = PASSPORT_TR("原图", "原圖");
+        style.label = PASSPORT_TR("Original", "Original");
         return style;
     }
     const ui_theme_t theme = (ui_theme_t)(index - 1);

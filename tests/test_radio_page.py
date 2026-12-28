@@ -134,7 +134,7 @@ int main() {
     key(BSP_BTN_UP, BTN_EVT_LONG);
     assert(volume == 60);
     ok();
-    assert(!playing && heard == 1 && page == Page::Library && row() == "继续 · 北京新闻广播");
+    assert(!playing && heard == 1 && page == Page::Library && row() == "Resume · 北京新闻广播");
     ok();
     assert(playing && page == Page::Main && current == "北京新闻广播");
 
@@ -158,7 +158,7 @@ int main() {
 
     // An online page loads while paused and plays.
     ok(); down(3); ok(); ok();
-    assert(row() == "正在读取目录" && tasks.size() == 1 && s_catalog_running);
+    assert(row() == "Loading catalog" && tasks.size() == 1 && s_catalog_running);
     ok(); down();                      // nothing to choose yet
     assert(tasks.size() == 1);
     run_task();
@@ -173,9 +173,9 @@ int main() {
     back();
     assert(shown.focus == 0 && s_catalog_running);
     down(); ok();                      // region 1
-    assert(row() == "正在读取目录" && tasks.size() == 1);
+    assert(row() == "Loading catalog" && tasks.size() == 1);
     run_task();
-    assert(asked.empty() && tasks.size() == 1 && s_catalog_running && row() == "正在读取目录");
+    assert(asked.empty() && tasks.size() == 1 && s_catalog_running && row() == "Loading catalog");
     run_task();
     assert(asked.size() == 1 && asked[0].option == 1 && row() == "在线1" && !s_catalog_running);
 
@@ -198,7 +198,7 @@ int main() {
     // A failed page offers a retry.
     fail_page = true;
     down(3); ok(); ok(); run_task();
-    assert(row() == "加载失败 · 重试");
+    assert(row() == "Failed · Retry");
     fail_page = false;
     ok(); run_task();
     assert(row() == "在线0");
@@ -206,20 +206,20 @@ int main() {
 
     // Phone listening is on the page; without a network it says why it stays.
     down(2);
-    assert(row() == "手机耳机播放");
+    assert(row() == "Phone Audio");
     WifiManager::GetInstance().online = false;
     s_wifi_connected = false;
     ok();
-    assert(page == Page::Library && !std::strcmp(shown.hint, "暂时无法开启，请检查网络"));
+    assert(page == Page::Library && !std::strcmp(shown.hint, "Cannot start, check Wi-Fi"));
     down();
-    assert(std::strcmp(shown.hint, "暂时无法开启，请检查网络"));
+    assert(std::strcmp(shown.hint, "Cannot start, check Wi-Fi"));
     WifiManager::GetInstance().online = true;
     up(); ok();
     assert(page == Page::Phone && playing && phone_relay::on);
     ok();
     assert(page == Page::Main && playing);
     ok();
-    assert(row() == "继续 · 在线0" && !std::strcmp(shown.rows[5], "手机耳机 · 已开启"));
+    assert(row() == "Resume · 在线0" && !std::strcmp(shown.rows[5], "Phone Audio · On"));
 
     // Closing the app drops a request without a late start.
     down(3); ok(); ok();

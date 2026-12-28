@@ -36,7 +36,7 @@ class CaptureDeviceTests(unittest.TestCase):
         self.create_policy.assert_not_called()
 
     def test_missing_or_playback_endpoint_is_rejected_without_setting_roles(self):
-        with self.assertRaisesRegex(ValueError, "不可用"):
+        with self.assertRaisesRegex(ValueError, "no longer available"):
             mic_monitor.set_default_capture_device("playback-or-disconnected")
         self.create_policy.assert_not_called()
 
@@ -63,7 +63,7 @@ class CaptureDeviceTests(unittest.TestCase):
 
     def test_silent_windows_failure_is_detected_by_readback(self):
         self.write.side_effect = None
-        with self.assertRaisesRegex(OSError, "未将"):
+        with self.assertRaisesRegex(OSError, "did not set"):
             mic_monitor.set_default_capture_device("a")
         self.assertEqual(self.defaults, ["a", "a", "b"])
 

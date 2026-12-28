@@ -25,13 +25,13 @@ struct Channel {
     }
 };
 
-inline constexpr char kNews[] = PASSPORT_TR("全国精选 · 新闻", "全國精選 · 新聞");
-inline constexpr char kMusic[] = PASSPORT_TR("全国精选 · 音乐", "全國精選 · 音樂");
-inline constexpr char kTraffic[] = PASSPORT_TR("全国精选 · 交通", "全國精選 · 交通");
-inline constexpr char kArts[] = PASSPORT_TR("全国精选 · 文艺", "全國精選 · 文藝");
-inline constexpr char kRegional[] = PASSPORT_TR("全国精选 · 地方特色", "全國精選 · 地方特色");
+inline constexpr char kNews[] = PASSPORT_TR("Featured · News", "Featured · News");
+inline constexpr char kMusic[] = PASSPORT_TR("Featured · Music", "Featured · Music");
+inline constexpr char kTraffic[] = PASSPORT_TR("Featured · Traffic", "Featured · Traffic");
+inline constexpr char kArts[] = PASSPORT_TR("Featured · Arts", "Featured · Arts");
+inline constexpr char kRegional[] = PASSPORT_TR("Featured · Local", "Featured · Local");
 
-inline constexpr char kFinance[] = PASSPORT_TR("全国精选 · 财经", "全國精選 · 財經");
+inline constexpr char kFinance[] = PASSPORT_TR("Featured · Finance", "Featured · Finance");
 // QingTing public channel IDs, grouped in tuning order. Zero uses the
 // position on the dial where a single terrestrial frequency is uncertain.
 inline constexpr Channel kChannels[] = {
@@ -148,17 +148,17 @@ static_assert(kCount <= UINT8_MAX);  // Lineup::extra
 // directory's station names containing the keyword. Either may be absent.
 struct Category { const char *name, *group, *keyword; };
 inline constexpr Category kCategories[] = {
-    {PASSPORT_TR("新闻", "新聞"), kNews, "新闻"},
-    {PASSPORT_TR("音乐", "音樂"), kMusic, "音乐"},
-    {PASSPORT_TR("交通", "交通"), kTraffic, "交通"},
-    {PASSPORT_TR("文艺", "文藝"), kArts, "文艺"},
-    {PASSPORT_TR("财经", "財經"), kFinance, "经济"},
-    {PASSPORT_TR("地方特色", "地方特色"), kRegional, nullptr},
-    {PASSPORT_TR("故事", "故事"), nullptr, "故事"},
-    {PASSPORT_TR("戏曲", "戲曲"), nullptr, "戏曲"},
-    {PASSPORT_TR("生活", "生活"), nullptr, "生活"},
-    {PASSPORT_TR("体育", "體育"), nullptr, "体育"},
-    {PASSPORT_TR("综合", "綜合"), nullptr, "综合"},
+    {PASSPORT_TR("News", "News"), kNews, "新闻"},
+    {PASSPORT_TR("Music", "Music"), kMusic, "音乐"},
+    {PASSPORT_TR("Traffic", "Traffic"), kTraffic, "交通"},
+    {PASSPORT_TR("Arts", "Arts"), kArts, "文艺"},
+    {PASSPORT_TR("Finance", "Finance"), kFinance, "经济"},
+    {PASSPORT_TR("Local", "Local"), kRegional, nullptr},
+    {PASSPORT_TR("Stories", "Stories"), nullptr, "故事"},
+    {PASSPORT_TR("Opera", "Opera"), nullptr, "戏曲"},
+    {PASSPORT_TR("Lifestyle", "Lifestyle"), nullptr, "生活"},
+    {PASSPORT_TR("Sports", "Sports"), nullptr, "体育"},
+    {PASSPORT_TR("General", "General"), nullptr, "综合"},
 };
 inline constexpr std::size_t kCategoryCount = sizeof(kCategories) / sizeof(kCategories[0]);
 

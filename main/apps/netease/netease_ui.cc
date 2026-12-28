@@ -196,10 +196,10 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
         v.song = m.now;
         v.elapsed = player_elapsed_ms();
         if (m.volume_notice && static_cast<int32_t>(now - m.volume_until_ms) > 0) m.volume_notice = false;
-        if (m.volume_notice) std::snprintf(v.status, sizeof(v.status), "音量 %u%%", unsigned(bsp_audio_get_master_volume()));
-        else std::snprintf(v.status, sizeof(v.status), "%s", m.ended ? PASSPORT_TR("已播完", "已播完") :
-            m.session ? (phone_relay::active() && !phone_relay::connected() ? PASSPORT_TR("等待手机", "等待手機")
-                         : player_buffering() ? PASSPORT_TR("缓冲中", "緩衝中") : "播放中") : m.paused ? PASSPORT_TR("已暂停", "已暫停") : PASSPORT_TR("准备中", "準備中"));
+        if (m.volume_notice) std::snprintf(v.status, sizeof(v.status), "Vol %u%%", unsigned(bsp_audio_get_master_volume()));
+        else std::snprintf(v.status, sizeof(v.status), "%s", m.ended ? PASSPORT_TR("Finished", "Finished") :
+            m.session ? (phone_relay::active() && !phone_relay::connected() ? PASSPORT_TR("Wait phone", "Wait phone")
+                         : player_buffering() ? PASSPORT_TR("Buffering", "Buffering") : "Playing") : m.paused ? PASSPORT_TR("Paused", "Paused") : PASSPORT_TR("Ready", "Ready"));
         std::snprintf(v.note, sizeof(v.note), "%s", m.player_note);
         if (m.lyrics_ready && s_lyrics->count()) {
             const int cur = s_lyrics->line_at(v.elapsed + 300);
@@ -218,7 +218,7 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
                 s_lyrics->text(next, v.lyrics[2], sizeof(v.lyrics[2]));
                 if (v.lyrics[2][0]) break;
             }
-        } else if (m.lyrics_ready) std::snprintf(v.lyrics[1], sizeof(v.lyrics[1]), PASSPORT_TR("纯音乐或暂无歌词", "純音樂或暫無歌詞"));
+        } else if (m.lyrics_ready) std::snprintf(v.lyrics[1], sizeof(v.lyrics[1]), PASSPORT_TR("No lyrics available", "No lyrics available"));
         return;
     }
     if (m.page_id == Page::Login) {
@@ -230,9 +230,9 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
     }
     if (m.page_id == Page::Message) {
         std::snprintf(v.content, sizeof(v.content), "%s", m.message);
-        std::snprintf(v.foot, sizeof(v.foot), "%s", m.qq && m.qq_menu.confirm_logout ? PASSPORT_TR("确定退出", "確定登出")
-                      : m.can_retry ? (m.qq && qq_catalog::needs_login(m.message) ? PASSPORT_TR("确定扫码登录", "確定掃碼登入") : PASSPORT_TR("确定重试", "確定重試"))
-                      : m.list_count ? PASSPORT_TR("确定返回歌单", "確定返回歌單") : "");
+        std::snprintf(v.foot, sizeof(v.foot), "%s", m.qq && m.qq_menu.confirm_logout ? PASSPORT_TR("OK Logout", "OK Logout")
+                      : m.can_retry ? (m.qq && qq_catalog::needs_login(m.message) ? PASSPORT_TR("OK QR Login", "OK QR Login") : PASSPORT_TR("OK Retry", "OK Retry"))
+                      : m.list_count ? PASSPORT_TR("OK Playlists", "OK Playlists") : "");
         return;
     }
     if (m.page_id == Page::QqMenu) {
@@ -243,15 +243,15 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
         v.row_count = static_cast<uint8_t>(std::min<unsigned>(kVisibleRows, total));
         v.selected = menu.selected - first;
         if (menu.page) {
-            std::snprintf(v.subtitle, sizeof(v.subtitle), PASSPORT_TR("%s · 第 %u 页", "%s · 第 %u 頁"), menu.title(), unsigned(menu.page));
+            std::snprintf(v.subtitle, sizeof(v.subtitle), PASSPORT_TR("%s · P.%u", "%s · P.%u"), menu.title(), unsigned(menu.page));
         } else {
-            std::snprintf(v.subtitle, sizeof(v.subtitle), "%s", menu.choosing_filter ? menu.title() : m.logged_in ? PASSPORT_TR("音乐首页 · 已登录", "音樂首頁 · 已登入") : PASSPORT_TR("音乐首页", "音樂首頁"));
+            std::snprintf(v.subtitle, sizeof(v.subtitle), "%s", menu.choosing_filter ? menu.title() : m.logged_in ? PASSPORT_TR("Home · Signed in", "Home · Signed in") : PASSPORT_TR("Music Home", "Music Home"));
         }
         if (total == 0) {
             v.row_count = 1;
             v.selected = -1;
             std::snprintf(v.rows[0], sizeof(v.rows[0]), "%s",
-                          qq_catalog::lists_playlists(menu.kind()) ? PASSPORT_TR("暂无歌单", "暫無歌單") : PASSPORT_TR("暂无歌曲", "暫無歌曲"));
+                          qq_catalog::lists_playlists(menu.kind()) ? PASSPORT_TR("No playlists", "No playlists") : PASSPORT_TR("No songs", "No songs"));
         }
         for (unsigned r = 0; r < total && r < v.row_count; ++r) {
             const unsigned index = first + r;
@@ -259,10 +259,10 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
                 std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s", menu.filter_label(index));
             } else if (!menu.page) {
                 std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s", index == kQqCategoryCount
-                              ? (m.logged_in ? PASSPORT_TR("退出登录", "登出") : PASSPORT_TR("扫码登录", "掃碼登入")) : kQqCategories[index].label);
+                              ? (m.logged_in ? PASSPORT_TR("Log out", "Log out") : PASSPORT_TR("QR Login", "QR Login")) : kQqCategories[index].label);
                 // Personal lists say up front that they need a login.
                 if (index < kQqCategoryCount && !m.logged_in && qq_personal(kQqCategories[index].kind))
-                    std::strncat(v.rows[r], PASSPORT_TR(" · 登录", " · 登入"), sizeof(v.rows[r]) - std::strlen(v.rows[r]) - 1);
+                    std::strncat(v.rows[r], PASSPORT_TR(" · Login", " · Login"), sizeof(v.rows[r]) - std::strlen(v.rows[r]) - 1);
             } else if (index < menu.rows.count) {
                 const auto &item = menu.rows.items[index];
                 if (!qq_catalog::lists_playlists(menu.kind()) && (m.session || m.paused) &&
@@ -273,7 +273,7 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
                 std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s", menu.action_label(index));
             }
         }
-        std::snprintf(v.foot, sizeof(v.foot), "%s", menu.page || menu.choosing_filter ? PASSPORT_TR("长按确定返回", "長按確定返回") : PASSPORT_TR("长按确定退出音乐", "長按確定離開音樂"));
+        std::snprintf(v.foot, sizeof(v.foot), "%s", menu.page || menu.choosing_filter ? PASSPORT_TR("Hold OK Back", "Hold OK Back") : PASSPORT_TR("Hold OK Exit Music", "Hold OK Exit Music"));
         v.resume = (m.session || m.paused) && menu.current_track_id[0];
         return;
     }
@@ -284,15 +284,15 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
     v.row_count = static_cast<uint8_t>(std::min(kVisibleRows, total));
     v.selected = static_cast<uint8_t>(selected - first);
     v.resume = m.now_index >= 0;
-    if (home) std::snprintf(v.subtitle, sizeof(v.subtitle), PASSPORT_TR("音乐首页 · %s", "音樂首頁 · %s"), m.logged_in ? m.nickname : PASSPORT_TR("未登录", "未登入"));
+    if (home) std::snprintf(v.subtitle, sizeof(v.subtitle), PASSPORT_TR("Home · %s", "Home · %s"), m.logged_in ? m.nickname : PASSPORT_TR("Signed out", "Signed out"));
     else std::snprintf(v.subtitle, sizeof(v.subtitle), "%s %u/%u", m.open_list >= 0 ? m.lists[m.open_list].name : "", unsigned(m.track_selected), unsigned(m.track_count));
     for (size_t r = 0; r < v.row_count; ++r) {
         const size_t index = first + r;
         if (home) {
             if (index < m.list_count) std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s%s", m.lists[index].name,
-                !m.logged_in && m.lists[index].kind != PlaylistKind::Playlist ? PASSPORT_TR(" · 登录", " · 登入") : "");
-            else std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s", m.logged_in ? PASSPORT_TR("退出登录", "登出") : PASSPORT_TR("扫码登录", "掃碼登入"));
-        } else if (!index) std::snprintf(v.rows[r], sizeof(v.rows[r]), PASSPORT_TR("返回歌单", "返回歌單"));
+                !m.logged_in && m.lists[index].kind != PlaylistKind::Playlist ? PASSPORT_TR(" · Login", " · Login") : "");
+            else std::snprintf(v.rows[r], sizeof(v.rows[r]), "%s", m.logged_in ? PASSPORT_TR("Log out", "Log out") : PASSPORT_TR("QR Login", "QR Login"));
+        } else if (!index) std::snprintf(v.rows[r], sizeof(v.rows[r]), PASSPORT_TR("Back to lists", "Back to lists"));
         else {
             const size_t song = index - 1;
             if (int(song) == m.now_index && (m.session || m.paused)) v.playing = static_cast<int8_t>(r);
@@ -300,7 +300,7 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
                 std::snprintf(v.rows[r], sizeof(v.rows[r]), "…");
             else {
                 const Song &t = m.page[song - m.page_start];
-                std::snprintf(v.rows[r], sizeof(v.rows[r]), "%u %s%s%s", unsigned(index), t.name[0] ? t.name : "未知歌曲", t.artist[0] ? " - " : "", t.artist);
+                std::snprintf(v.rows[r], sizeof(v.rows[r]), "%u %s%s%s", unsigned(index), t.name[0] ? t.name : "Unknown", t.artist[0] ? " - " : "", t.artist);
             }
         }
     }
@@ -312,7 +312,7 @@ void clock_text(char *out, size_t n, uint32_t ms) {
 }
 
 void render_player(const Snapshot &v) {
-    shown_text(s_title, v.song.name[0] ? v.song.name : PASSPORT_TR("正在准备", "正在準備"), 8);
+    shown_text(s_title, v.song.name[0] ? v.song.name : PASSPORT_TR("Preparing...", "Preparing..."), 8);
     shown_text(s_artist, v.song.artist, 9);
     char a[12], b[12], line[32];
     clock_text(a, sizeof(a), v.elapsed);
@@ -326,8 +326,8 @@ void render_player(const Snapshot &v) {
     for (int i = 0; i < 3; ++i) shown_text(s_lyric[i], v.lyrics[i], 10 + i);
     if (v.note[0]) lv_obj_add_flag(s_lyric[2], LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(s_lyric[2], LV_OBJ_FLAG_HIDDEN);
-    footer(v.qq ? (v.ended ? PASSPORT_TR("确定重新播放", "確定重新播放") : PASSPORT_TR("确定暂停/继续", "確定暫停/繼續")) : PASSPORT_TR("上下切歌 · 确定暂停/继续", "上下切歌 · 確定暫停/繼續"),
-           v.qq ? PASSPORT_TR("长按上下调音量 · 长按确定返回", "長按上下調音量 · 長按確定返回") : PASSPORT_TR("长按 上下音量 确定返回", "長按 上下音量 確定返回"));
+    footer(v.qq ? (v.ended ? PASSPORT_TR("OK Replay", "OK Replay") : PASSPORT_TR("OK Play/Pause", "OK Play/Pause")) : PASSPORT_TR("UP/DN Track · OK Play", "UP/DN Track · OK Play"),
+           v.qq ? PASSPORT_TR("Hold UP/DN Vol · Back", "Hold UP/DN Vol · Back") : PASSPORT_TR("Hold: UP/DN Vol · Back", "Hold: UP/DN Vol · Back"));
 }
 
 void draw_meter(lv_event_t *event) {
@@ -369,7 +369,7 @@ void render_meter() {
 void drop_qr();
 
 void render_login(const Snapshot &v) {
-    if (v.qq) ui_pixel_label_set_text(s_login_hint, v.mobile_qq ? PASSPORT_TR("用手机 QQ 扫码登录", "用手機 QQ 掃碼登入") : PASSPORT_TR("用微信扫码登录 QQ 音乐", "用微信掃碼登入 QQ 音樂"));
+    if (v.qq) ui_pixel_label_set_text(s_login_hint, v.mobile_qq ? PASSPORT_TR("Scan with QQ app", "Scan with QQ app") : PASSPORT_TR("Scan with WeChat", "Scan with WeChat"));
     uint32_t hash = 2166136261u;
     const bool ready = v.mobile_qq ? v.qq_qr.side != 0 : v.content[0] != 0;
     if (v.mobile_qq) {
@@ -403,8 +403,8 @@ void render_login(const Snapshot &v) {
         } else if (lv_qrcode_update(s_qr, v.content, std::strlen(v.content)) == LV_RESULT_OK) s_qr_hash = hash;
     }
     ui_pixel_label_set_text(s_login_status, v.status);
-    if (v.qq) footer(v.mobile_qq ? PASSPORT_TR("上下切换到微信扫码", "上下切換到微信掃碼") : PASSPORT_TR("上下切换到 QQ 扫码", "上下切換到 QQ 掃碼"), PASSPORT_TR("确定跳过 · 长按确定返回", "確定跳過 · 長按確定返回"));
-    else footer(PASSPORT_TR("确定跳过，先听排行榜", "確定略過，先聽排行榜"), PASSPORT_TR("长按确定返回", "長按確定返回"));
+    if (v.qq) footer(v.mobile_qq ? PASSPORT_TR("UP/DN: WeChat QR", "UP/DN: WeChat QR") : PASSPORT_TR("UP/DN: QQ QR", "UP/DN: QQ QR"), PASSPORT_TR("OK Skip · Hold Back", "OK Skip · Hold Back"));
+    else footer(PASSPORT_TR("OK Skip to charts", "OK Skip to charts"), PASSPORT_TR("Hold OK Back", "Hold OK Back"));
 }
 
 void drop_qr() {
@@ -440,20 +440,20 @@ void render() {
     switch (v.page) {
     case Page::Message:
         ui_pixel_label_set_text(s_message, v.content);
-        footer(v.foot, PASSPORT_TR("长按确定返回", "長按確定返回"));
+        footer(v.foot, PASSPORT_TR("Hold OK Back", "Hold OK Back"));
         break;
     case Page::Login: render_login(v); break;
     case Page::QqMenu:
         shown_text(s_sub, v.subtitle, 7);
         render_rows(v);
-        footer(v.selected < 0 ? "" : v.resume ? PASSPORT_TR("确定打开 · 长按上回播放", "確定開啟 · 長按上回播放") : PASSPORT_TR("上下选择 · 确定打开", "上下選擇 · 確定開啟"), v.foot);
+        footer(v.selected < 0 ? "" : v.resume ? PASSPORT_TR("OK Open · Hold UP Play", "OK Open · Hold UP Play") : PASSPORT_TR("UP/DN Move · OK Open", "UP/DN Move · OK Open"), v.foot);
         break;
     case Page::Lists:
     case Page::Tracks:
         shown_text(s_sub, v.subtitle, 7);
         render_rows(v);
-        if (v.page == Page::Lists) footer(v.resume ? PASSPORT_TR("确定打开 · 长按上回播放", "確定開啟 · 長按上回播放") : PASSPORT_TR("上下选择 · 确定打开", "上下選擇 · 確定開啟"), PASSPORT_TR("长按确定退出音乐", "長按確定離開音樂"));
-        else footer(PASSPORT_TR("确定播放 · 长按下键翻页", "確定播放 · 長按下鍵翻頁"), PASSPORT_TR("长按确定返回音乐首页", "長按確定返回音樂首頁"));
+        if (v.page == Page::Lists) footer(v.resume ? PASSPORT_TR("OK Open · Hold UP Play", "OK Open · Hold UP Play") : PASSPORT_TR("UP/DN Move · OK Open", "UP/DN Move · OK Open"), PASSPORT_TR("Hold OK Exit Music", "Hold OK Exit Music"));
+        else footer(PASSPORT_TR("OK Play · Hold DN Page", "OK Play · Hold DN Page"), PASSPORT_TR("Hold OK Home", "Hold OK Home"));
         break;
     case Page::Player: render_player(v); break;
     }
@@ -482,7 +482,7 @@ void build_common(const char *title) {
     lv_obj_t *name = ui_pixel_label(top, title, &buddy_font_16, UI_TEXT);
     lv_obj_align(name, LV_ALIGN_LEFT_MID, 42, 0);
     s_battery = ui_pixel_battery_create(top, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
-    s_footer[0] = ui_pixel_footer(s_screen, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
+    s_footer[0] = ui_pixel_footer(s_screen, "", PASSPORT_TR("Hold OK Back", "Hold OK Back"), &buddy_font_16);
     s_footer[1] = lv_obj_get_child(s_screen, lv_obj_get_index(s_footer[0]) + 1);
     s_status_at = 0;
 }
@@ -510,7 +510,7 @@ void ui_confirm_press() {
 void ui_create(const Lyrics *lyrics, bool qq) {
     if (!bsp_lvgl_lock(1000)) return;
     s_lyrics = lyrics;
-    build_common(qq ? PASSPORT_TR("QQ音乐", "QQ音樂") : PASSPORT_TR("音乐", "音樂"));
+    build_common(qq ? PASSPORT_TR("QQ Music", "QQ Music") : PASSPORT_TR("Music", "Music"));
 
     s_list_group = group(s_screen);
     s_sub = text(s_list_group, 12, 32, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_LEFT);
@@ -534,10 +534,10 @@ void ui_create(const Lyrics *lyrics, bool qq) {
 
     s_login_group = group(s_screen);
     s_login_hint = text(s_login_group, 12, 182, 216, 20, UI_TEXT, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(s_login_hint, qq ? PASSPORT_TR("用微信扫码登录 QQ 音乐", "用微信掃碼登入 QQ 音樂") : PASSPORT_TR("用网易云音乐 App 扫码登录", "用網易雲音樂 App 掃碼登入"));
+    lv_label_set_text(s_login_hint, qq ? PASSPORT_TR("Scan with WeChat", "Scan with WeChat") : PASSPORT_TR("Scan with NetEase app", "Scan with NetEase app"));
     s_login_status = text(s_login_group, 12, 206, 216, 20, UI_ACCENT, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *privacy = text(s_login_group, 12, 236, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(privacy, qq ? PASSPORT_TR("登录信息保存在本机", "登入資訊儲存在本機") : PASSPORT_TR("登录信息只保存在本机", "登入資訊僅儲存在本機"));
+    lv_label_set_text(privacy, qq ? PASSPORT_TR("Saved locally only", "Saved locally only") : PASSPORT_TR("Saved locally only", "Saved locally only"));
 
     s_player_group = group(s_screen);
     s_title = text(s_player_group, 12, 38, 216, 22, UI_ACCENT, LV_TEXT_ALIGN_CENTER);
@@ -573,7 +573,7 @@ void ui_create(const Lyrics *lyrics, bool qq) {
 void ui_show_unavailable(const char *message) {
     if (!bsp_lvgl_lock(1000)) return;
     if (!s_screen) {
-        build_common(PASSPORT_TR("音乐", "音樂"));
+        build_common(PASSPORT_TR("Music", "Music"));
         lv_obj_t *l = ui_pixel_label(s_screen, message, &buddy_font_16, UI_TEXT);
         lv_obj_set_pos(l, 12, 140);
         lv_obj_set_size(l, 216, 44);

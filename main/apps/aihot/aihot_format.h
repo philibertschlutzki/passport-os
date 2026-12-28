@@ -114,7 +114,7 @@ struct HotCollector {
             if (!is(path, "items[]")) return;
             if (c.title[0] && c.out.entries < c.limit) {
                 char line[kTitleBytes + 64];
-                std::snprintf(line, sizeof(line), PASSPORT_TR("%u. %s（%u 个信源，%s）", "%u. %s（%u 個來源，%s）"), c.rank, c.title, c.sources, c.time);
+                std::snprintf(line, sizeof(line), PASSPORT_TR("%u. %s (%u sources, %s)", "%u. %s (%u sources, %s)"), c.rank, c.title, c.sources, c.time);
                 if (c.out.line(line)) ++c.out.entries;
             }
             c.title[0] = c.time[0] = 0;
@@ -145,8 +145,8 @@ struct NewsCollector {
             if (!is(path, "items[]")) return;
             if (c.title[0] && c.out.entries < c.limit) {
                 char line[kTitleBytes + kSummaryBytes + 96];
-                std::snprintf(line, sizeof(line), "%u. %s（%s，%s）%s%s", c.out.entries + 1, c.title, c.source, c.time,
-                              c.summary[0] ? "：" : "", c.summary);
+                std::snprintf(line, sizeof(line), "%u. %s (%s, %s)%s%s", c.out.entries + 1, c.title, c.source, c.time,
+                              c.summary[0] ? ": " : "", c.summary);
                 if (c.out.line(line)) ++c.out.entries;
             }
             c.title[0] = c.summary[0] = c.source[0] = c.time[0] = 0;

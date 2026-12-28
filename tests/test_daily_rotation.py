@@ -101,8 +101,8 @@ int main() {
     // Measured on 2026-12-24. Science has 31 hits: four pages.
     hits = {{"播客 访谈", 53}, {"播客 科技", 50}, {"播客 故事", 492}, {"播客 商业", 228},
             {"播客 电影", 64}, {"播客 历史", 286}, {"播客 科学", 31}, {"播客 读书", 147}};
-    const std::map<std::string, unsigned> pages{{"访谈", 7}, {"科技", 7}, {"故事", 12}, {"商业", 12},
-                                                {"电影", 8}, {"历史", 12}, {"科学", 4}, {"读书", 12}};
+    const std::map<std::string, unsigned> pages{{"Talks", 7}, {"Tech", 7}, {"Stories", 12}, {"Business", 12},
+                                                {"Film", 8}, {"History", 12}, {"Science", 4}, {"Books", 12}};
     std::map<std::string, std::vector<unsigned>> themes;
     for (int day = 0; day < 8 * 36; ++day) {
         now = kNoon + day * kDay;
@@ -162,7 +162,7 @@ int main() {
     counted = true;
     // The count is found however the reply is split.
     now = kNoon + 600 * kDay;
-    while (std::string(podcast::recommended_theme_name()) != "科学") now += kDay;
+    while (std::string(podcast::recommended_theme_name()) != "Science") now += kDay;
     for (const unsigned size : {1u, 7u, 768u}) {
         chunk = size;
         now += 8 * kDay;

@@ -32,23 +32,23 @@ def supports_direct_qq(status: dict[str, Any]) -> bool:
 def open_music_page(device: Any) -> dict[str, Any]:
     """Ask the paired device to open its built-in QQ Music app."""
     if not device.online():
-        return {"ok": False, "error": "device_offline", "message": "请将设备和电脑接入同一 Wi-Fi，再试一次。"}
+        return {"ok": False, "error": "device_offline", "message": "Connect the device and computer to the same Wi-Fi and try again."}
     if not device.auth_snapshot().get("paired"):
-        return {"ok": False, "error": "not_paired", "message": "请先在 Studio 总览完成设备配对。"}
+        return {"ok": False, "error": "not_paired", "message": "Please pair the device in Studio Overview first."}
     status = device.rpc("status", {}, retries=1)
     if not status.get("ok"):
         return {
             "ok": False,
             "error": status.get("error", "timeout"),
-            "message": status.get("message") or "无法读取设备状态，请稍后重试。",
+            "message": status.get("message") or "Could not read device status. Please try again later.",
         }
     if not supports_direct_qq(status):
         return {
             "ok": False,
             "error": "firmware_too_old",
-            "message": "当前固件尚未支持设备直连 QQ 音乐，请先在「固件升级」页更新固件。",
+            "message": "Your current firmware does not support standalone QQ Music yet. Please update on the Firmware Update page first.",
         }
     result = device.rpc("app_open", {"app": 18}, retries=1)
     if result.get("ok"):
-        return {**result, "message": "已打开 QQ 音乐，首次登录请用微信扫描设备上的二维码。"}
+        return {**result, "message": "Opened QQ Music. For first-time login, scan the QR code on the device with WeChat."}
     return result

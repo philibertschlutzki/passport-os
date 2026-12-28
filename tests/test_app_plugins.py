@@ -61,7 +61,7 @@ assert {"voice", "muse"} <= toggleable, "voice and Muse must be user-toggleable 
 # Settings opens the app-switch submenu from the registry and resets defaults.
 for marker in ("app_registry_toggle_count()", "app_registry_get_toggleable(",
                "app_registry_set_enabled(", "app_registry_reset_toggles()",
-               "open_apps_menu(", '"应用开关"'):
+               "open_apps_menu(", '"Apps"'):
     assert marker in settings, f"settings missing plugin marker: {marker}"
 assert "kMaxAppRows = APP_ID_COUNT" in settings
 assert "s_optional_rows" not in settings, "app switches belong on their own page"

@@ -39,16 +39,16 @@ int main() {
         podcast::format_episode_meta(ep, resume, finished, out, sizeof(out));
         return std::string(out);
     };
-    assert(episode(false, false) == "12:34 · 暂无音频" && episode(true, false) == "12:34 · 暂无音频");
+    assert(episode(false, false) == "12:34 · No audio" && episode(true, false) == "12:34 · No audio");
     ep.paid = true;
-    assert(episode(false, false) == "12:34 · 需付费");
+    assert(episode(false, false) == "12:34 · Paid");
     ep.duration = 0;
-    assert(episode(false, false) == "付费单集");
+    assert(episode(false, false) == "Paid episode");
     ep.paid = false;
     ep.duration = 754;
     ep.backup_url.reset(new char[2]{"b"});  // the 32K file alone is enough
-    assert(episode(false, false) == "12:34" && episode(true, false) == "12:34 · 继续收听");
-    assert(episode(false, true) == "12:34 · 已听完");
+    assert(episode(false, false) == "12:34" && episode(true, false) == "12:34 · Resume");
+    assert(episode(false, true) == "12:34 · Done");
 
     audiobook::Session v;
     v.page_data.count = 2;
@@ -58,20 +58,20 @@ int main() {
         audiobook::format_chapter_meta(v, i, out, sizeof(out));
         return std::string(out);
     };
-    assert(chapter(0) == "第1集 · 暂无音频");
+    assert(chapter(0) == "Ch.1 · No audio");
     v.page_data.episodes[0].url.reset(new char[2]{"a"});
     v.page_data.episodes[1].paid = true;
-    assert(chapter(0) == "第1集 · 继续收听" && chapter(1) == "第2集 · 需付费");
+    assert(chapter(0) == "Ch.1 · Resume" && chapter(1) == "Ch.2 · Paid");
 
     const auto stopped = [&](unsigned from, bool more, const char *message) {
         audiobook::more = more;
         v.skipped_pages = audiobook::kMaxSkippedPages;
         return !audiobook::start_from(v, from) && !std::strcmp(v.message, message);
     };
-    assert(stopped(1, true, "后续章节需付费"));
-    assert(stopped(2, false, "全书已听完"));
+    assert(stopped(1, true, "Next chapters paid"));
+    assert(stopped(2, false, "Book finished"));
     v.page_data.episodes[1].paid = false;  // no address, but not a paid chapter
-    assert(stopped(1, true, "暂无可播放章节") && stopped(1, false, "暂无可播放章节"));
+    assert(stopped(1, true, "No playable chapters") && stopped(1, false, "No playable chapters"));
     assert(audiobook::start_from(v, 0) && v.view == audiobook::View::Player);
     puts("No-audio labels in both lists, paid wording only for paid chapters PASS");
 }

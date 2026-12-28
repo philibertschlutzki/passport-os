@@ -105,14 +105,14 @@ if sys.platform == "win32":
 
     def _check_hr(hr: int, action: str) -> None:
         if hr < 0:
-            raise OSError(f"{action}失败（Windows 0x{hr & 0xffffffff:08X}）")
+            raise OSError(f"{action} failed (Windows 0x{hr & 0xffffffff:08X})")
 
     def _create_instance(clsid: _GUID, iid: _GUID) -> ctypes.c_void_p:
         ptr = ctypes.c_void_p()
         hr = ctypes.windll.ole32.CoCreateInstance(
             ctypes.byref(clsid), None, 23, ctypes.byref(iid), ctypes.byref(ptr)
         )
-        _check_hr(hr, "打开 Windows 音频服务")
+        _check_hr(hr, "Opening Windows audio service")
         return ptr
 
     def _capture_collection(enum_ptr: ctypes.c_void_p) -> ctypes.c_void_p:
@@ -120,13 +120,13 @@ if sys.platform == "win32":
         hr = _vcall(enum_ptr, 3, ctypes.c_long, ctypes.c_int, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p))(
             enum_ptr, 1, 1, ctypes.byref(collection)  # eCapture, DEVICE_STATE_ACTIVE
         )
-        _check_hr(hr, "获取录音设备列表")
+        _check_hr(hr, "Getting recording device list")
         return collection
 
     def _collection_count(collection: ctypes.c_void_p) -> int:
         count = wintypes.UINT()
         hr = _vcall(collection, 3, ctypes.c_long, ctypes.POINTER(wintypes.UINT))(collection, ctypes.byref(count))
-        _check_hr(hr, "读取录音设备数量")
+        _check_hr(hr, "Reading recording device count")
         return count.value
 
     def _collection_item(collection: ctypes.c_void_p, index: int) -> ctypes.c_void_p:
@@ -158,7 +158,7 @@ if sys.platform == "win32":
     def _endpoint_id(device: ctypes.c_void_p) -> str:
         value = ctypes.c_void_p()
         hr = _vcall(device, 5, ctypes.c_long, ctypes.POINTER(ctypes.c_void_p))(device, ctypes.byref(value))
-        _check_hr(hr, "读取麦克风标识")
+        _check_hr(hr, "Reading microphone ID")
         try:
             return ctypes.wstring_at(value)
         finally:
@@ -187,7 +187,7 @@ if sys.platform == "win32":
         )
         if hr & 0xffffffff == 0x80070490:  # E_NOTFOUND when no default is present
             return ""
-        _check_hr(hr, "读取默认麦克风")
+        _check_hr(hr, "Reading default microphone")
         try:
             return _endpoint_id(device)
         finally:
@@ -196,7 +196,7 @@ if sys.platform == "win32":
     def _write_default(policy: ctypes.c_void_p, endpoint_id: str, role: int) -> None:
         # IPolicyConfig::SetDefaultEndpoint (Windows 10/11).
         hr = _vcall(policy, 13, ctypes.c_long, ctypes.c_wchar_p, ctypes.c_int)(policy, endpoint_id, role)
-        _check_hr(hr, "切换 Windows 默认麦克风")
+        _check_hr(hr, "Switching Windows default microphone")
 
     def _pid_to_exe(pid: int) -> str:
         if pid <= 0:
@@ -331,11 +331,11 @@ _CAPTURE_ROLES = (0, 1, 2)  # eConsole, eMultimedia, eCommunications
 @contextmanager
 def _capture_enumerator():
     if sys.platform != "win32":
-        raise OSError("切换系统默认麦克风仅支持 Windows")
+        raise OSError("Switching the system default microphone is only supported on Windows")
     # The caller can be a request worker or a thread already initialized as STA.
     hr = ctypes.windll.ole32.CoInitializeEx(None, 0)
     if (hr & 0xffffffff) != 0x80010106:  # RPC_E_CHANGED_MODE: use the existing apartment
-        _check_hr(hr, "初始化 Windows 音频服务")
+        _check_hr(hr, "Initializing Windows audio service")
     try:
         enumerator = _create_instance(_CLSID_MMDeviceEnumerator, _IID_IMMDeviceEnumerator)
         try:
@@ -364,7 +364,7 @@ def set_default_capture_device(endpoint_id: str) -> dict[str, Any]:
     with _CAPTURE_LOCK, _capture_enumerator() as enumerator:
         devices = _capture_rows(enumerator)
         if not any(row["id"] == endpoint_id for row in devices):
-            raise ValueError("所选麦克风已不可用，请重新选择")
+            raise ValueError("Selected microphone is no longer available. Please choose another.")
         previous = _role_defaults(enumerator)
         wanted = (endpoint_id,) * len(_CAPTURE_ROLES)
         if previous != wanted:
@@ -374,7 +374,7 @@ def set_default_capture_device(endpoint_id: str) -> dict[str, Any]:
                     if previous[role] != endpoint_id:
                         _write_default(policy, endpoint_id, role)
                 if _role_defaults(enumerator) != wanted:
-                    raise OSError("Windows 未将所选麦克风设为默认设备")
+                    raise OSError("Windows did not set the selected microphone as the default device")
             except OSError as exc:
                 # Windows may couple roles. Re-read each before restoring it.
                 for role, old_id in enumerate(previous):
@@ -388,7 +388,7 @@ def set_default_capture_device(endpoint_id: str) -> dict[str, Any]:
                 except OSError:
                     restored = False
                 if not restored:
-                    raise OSError(f"{exc}。未能恢复全部默认麦克风设置，请重新选择") from exc
+                    raise OSError(f"{exc}. Could not restore all default microphone settings. Please select again.") from exc
                 raise
             finally:
                 _release(policy)
@@ -420,7 +420,7 @@ class WindowsMicMonitor:
         self._apps: list[str] = []
         self._ignored_apps: list[str] = []
         self._active_sessions: list[dict[str, Any]] = []
-        self._error = "" if self._supported else "仅支持 Windows WASAPI 录音会话检测"
+        self._error = "" if self._supported else "Windows WASAPI recording session detection is only supported on Windows"
 
     def set_ignore_system_settings(self, ignore: bool) -> None:
         with self._lock:

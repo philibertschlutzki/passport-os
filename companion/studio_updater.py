@@ -32,11 +32,11 @@ def start_and_verify(root, stage, version):
     try:
         for _ in range(240):
             if child.poll() is not None:
-                raise RuntimeError("新版提前退出")
+                raise RuntimeError("New version exited prematurely")
             if marker.is_file() and marker.read_text(encoding="ascii") == version:
                 return
             time.sleep(.25)
-        raise RuntimeError("新版窗口启动超时")
+        raise RuntimeError("Timed out waiting for the new version window to start")
     except Exception:
         if child.poll() is None:
             child.terminate()
@@ -50,7 +50,7 @@ def install(root, stage, version, launch=start_and_verify):
     if (stage.parent != root.parent or not stage.name.startswith(".studio-update-")
             or not (root / EXE).is_file() or not (new / EXE).is_file()
             or {p.name for p in root.iterdir()} != {EXE, "_internal"}):
-        raise ValueError("便携目录结构已变化，无法替换")
+        raise ValueError("Portable folder structure changed; cannot replace")
     rename(root, previous)
     try:
         rename(new, root)
@@ -84,9 +84,9 @@ def main():
     try:
         install(root, stage, version)
     except Exception as exc:
-        message = f"客户端更新失败。{exc}\n旧版本备份位置：{stage / 'previous'}"
+        message = f"Client update failed. {exc}\nPrevious version backup: {stage / 'previous'}"
         if (root / EXE).is_file() and not (stage / "previous").exists():
-            message = f"客户端更新失败，已保留旧版。{exc}"
+            message = f"Client update failed; previous version kept. {exc}"
             subprocess.Popen([str(root / EXE)], cwd=root,
                              env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
         ctypes.windll.user32.MessageBoxW(None, message, "AI Passport Studio", 0x10)

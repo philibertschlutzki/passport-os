@@ -36,7 +36,7 @@ class DirectQqStartupTests(unittest.TestCase):
                 device.rpc.side_effect = [status, {"ok": True}]
                 reply = qqmusic_device.open_music_page(device)
                 self.assertTrue(reply["ok"])
-                self.assertIn("微信", reply["message"])
+                self.assertIn("WeChat", reply["message"])
                 self.assertEqual(
                     device.rpc.call_args_list,
                     [call("status", {}, retries=1), call("app_open", {"app": 18}, retries=1)],
@@ -58,7 +58,7 @@ class DirectQqStartupTests(unittest.TestCase):
         old = qqmusic_device.open_music_page(device)
         self.assertFalse(old["ok"])
         self.assertEqual(old["error"], "firmware_too_old")
-        self.assertIn("固件升级", old["message"])
+        self.assertIn("Firmware Update", old["message"])
 
         device.rpc.side_effect = [{"ok": True, "qq_direct": True}, {"ok": False, "error": "app_disabled"}]
         disabled = qqmusic_device.open_music_page(device)

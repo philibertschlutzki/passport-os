@@ -30,7 +30,7 @@ uint32_t sequence,last_ms,accum,calibration_waiting;
 int camera,flash;
 constexpr uint32_t sky=0x121E27,soil=0x31414A,mint=0xA8DB97,gold=0xF2CA6D,red=0xF18D80;
 constexpr uint32_t claude_orange=0xEF765A,claude_eye=0x170D16;
-const char *sens_names[]={PASSPORT_TR("灵敏", "靈敏"),PASSPORT_TR("标准", "標準"),"抗噪"};
+const char *sens_names[]={PASSPORT_TR("High", "High"),PASSPORT_TR("Normal", "Normal"),"Low"};
 
 lv_obj_t *text(lv_obj_t *parent,const char *s,int x,int y,int w,int h,const lv_font_t *font,uint32_t color){
  auto *o=lv_label_create(parent);lv_label_set_text(o,s);lv_obj_set_pos(o,x,y);lv_obj_set_size(o,w,h);
@@ -130,31 +130,31 @@ void refresh(){
  lv_obj_set_flag(track,LV_OBJ_FLAG_HIDDEN,view!=PLAY);
  bool overlay=view!=PLAY&&view!=READY;lv_obj_set_flag(panel,LV_OBJ_FLAG_HIDDEN,!overlay);
  lv_obj_set_flag(ready_rule,LV_OBJ_FLAG_HIDDEN,view!=READY);
- const char *title="",*body="",*action="",*foot="",*nav=PASSPORT_TR("长按确定返回", "長按確定返回");
+ const char *title="",*body="",*action="",*foot="",*nav=PASSPORT_TR("Hold OK back", "Hold OK back");
  char bodybuf[160];
  switch(view){
  case CALIBRATE:
-  title=mic.ready?PASSPORT_TR("安静两秒", "安靜兩秒"):PASSPORT_TR("准备麦克风", "準備麥克風");
-  body=PASSPORT_TR("马上开始", "馬上開始");break;
+  title=mic.ready?PASSPORT_TR("Stay quiet 2s", "Stay quiet 2s"):PASSPORT_TR("Starting mic", "Starting mic");
+  body=PASSPORT_TR("Starting soon", "Starting soon");break;
  case READY:
-  title=PASSPORT_TR("长声跳远，短声跳近", "長聲跳遠，短聲跳近");body=PASSPORT_TR("轻轻说「啊」，停声就跳", "輕輕說「啊」，停聲就跳");
-  action="";foot=PASSPORT_TR("确定开始 · 上下选关", "確定開始 · 上下選關");break;
+  title=PASSPORT_TR("Long hum = far jump", "Long hum = far jump");body=PASSPORT_TR("Hum softly, stop to jump", "Hum softly, stop to jump");
+  action="";foot=PASSPORT_TR("OK start · Up/Dn lvl", "OK start · Up/Dn lvl");break;
  case PLAY:
-  foot=mic.charging?(mic.power==255?PASSPORT_TR("蓄满了，停声起跳", "蓄滿了，停聲起跳"):PASSPORT_TR("停声就跳", "停聲就跳")):game.phase==SJ_FLYING?"":flash?"落地！":PASSPORT_TR("发声蓄力", "發聲蓄力");
-  nav=PASSPORT_TR("确定暂停 · 长按返回", "確定暫停 · 長按返回");break;
+  foot=mic.charging?(mic.power==255?PASSPORT_TR("Full! Stop to jump", "Full! Stop to jump"):PASSPORT_TR("Stop to jump", "Stop to jump")):game.phase==SJ_FLYING?"":flash?"Landed!":PASSPORT_TR("Hum to charge", "Hum to charge");
+  nav=PASSPORT_TR("OK pause · Hold back", "OK pause · Hold back");break;
  case PAUSE:
-  title=PASSPORT_TR("暂停", "暫停");snprintf(bodybuf,sizeof(bodybuf),PASSPORT_TR("收音：%s\n上下键调整", "收音：%s\n上下鍵調整"),sens_names[mic.sensitivity]);body=bodybuf;
-  action=PASSPORT_TR("确定继续", "確定繼續");foot=PASSPORT_TR("长按下键重开校准", "長按下鍵重開校準");break;
+  title=PASSPORT_TR("Paused", "Paused");snprintf(bodybuf,sizeof(bodybuf),PASSPORT_TR("Mic: %s\nUp/Dn adjust", "Mic: %s\nUp/Dn adjust"),sens_names[mic.sensitivity]);body=bodybuf;
+  action=PASSPORT_TR("OK resume", "OK resume");foot=PASSPORT_TR("Hold Dn recalibrate", "Hold Dn recalibrate");break;
  case DEAD:
-  title=game.failure==SJ_SPIKE?"碰到刺了":game.failure==SJ_BROKEN?PASSPORT_TR("浮岛碎了", "浮島碎了"):PASSPORT_TR("差一点！", "差一點！");
-  body=game.checkpoint?PASSPORT_TR("从最近的旗帜继续", "從最近的旗幟繼續"):PASSPORT_TR("再试一次", "再試一次");
-  action=PASSPORT_TR("确定再来", "確定再來");foot=PASSPORT_TR("上键从头开始", "上鍵從頭開始");break;
+  title=game.failure==SJ_SPIKE?"Hit spike!":game.failure==SJ_BROKEN?PASSPORT_TR("Island broke!", "Island broke!"):PASSPORT_TR("So close!", "So close!");
+  body=game.checkpoint?PASSPORT_TR("Retry from checkpoint", "Retry from checkpoint"):PASSPORT_TR("Try again", "Try again");
+  action=PASSPORT_TR("OK retry", "OK retry");foot=PASSPORT_TR("Up restart level", "Up restart level");break;
  case CLEAR:
-  title=game.level==7?PASSPORT_TR("通关！换你来", "通關！換你來"):PASSPORT_TR("过关！", "過關！");
-  snprintf(bodybuf,sizeof(bodybuf),PASSPORT_TR("%u 星 · 音符 %u/%u\n%lu 秒 · 失误 %u 次", "%u 星 · 音符 %u/%u\n%lu 秒 · 失誤 %u 次"),sj_stars(&game),sj_note_count(game.notes),sj_note_total(&game),(unsigned long)(game.elapsed_ticks/50),game.deaths);body=bodybuf;
-  action=game.level==7?PASSPORT_TR("确定选关", "確定選關"):PASSPORT_TR("确定下一关", "確定下一關");foot=PASSPORT_TR("上键重玩", "上鍵重玩");break;
+  title=game.level==7?PASSPORT_TR("All clear!", "All clear!"):PASSPORT_TR("Stage clear!", "Stage clear!");
+  snprintf(bodybuf,sizeof(bodybuf),PASSPORT_TR("%u* · Notes %u/%u\n%lus · Fails %u", "%u* · Notes %u/%u\n%lus · Fails %u"),sj_stars(&game),sj_note_count(game.notes),sj_note_total(&game),(unsigned long)(game.elapsed_ticks/50),game.deaths);body=bodybuf;
+  action=game.level==7?PASSPORT_TR("OK select lvl", "OK select lvl"):PASSPORT_TR("OK next stage", "OK next stage");foot=PASSPORT_TR("Up replay", "Up replay");break;
  case ERROR:
-  title=PASSPORT_TR("麦克风暂不可用", "麥克風暫無法使用");body=PASSPORT_TR("请退出后重新进入", "請離開後重新進入");foot=PASSPORT_TR("退出后重新进入", "離開後重新進入");break;
+  title=PASSPORT_TR("Mic unavailable", "Mic unavailable");body=PASSPORT_TR("Exit and reopen", "Exit and reopen");foot=PASSPORT_TR("Exit and reopen", "Exit and reopen");break;
  }
  ui_pixel_label_set_text(panel_title,title);ui_pixel_label_set_text(panel_body,body);ui_pixel_label_set_text(panel_action,action);
  ui_pixel_label_set_text(footer,foot);ui_pixel_label_set_text(navigation,nav);
@@ -197,7 +197,7 @@ void start(){
  if(!bsp_lvgl_lock(-1)){sj_mic_stop();return;}
  screen=lv_obj_create(nullptr);ui_pixel_background(screen);
  auto *top=ui_pixel_top_bar(screen);
- auto *title=text(top,PASSPORT_TR("声音跳一跳", "聲音跳一跳"),12,3,80,20,&buddy_font_16,UI_TEXT);
+ auto *title=text(top,PASSPORT_TR("Sound Jump", "Sound Jump"),12,3,80,20,&buddy_font_16,UI_TEXT);
  ui_pixel_status_text_align(title,12,80,LV_TEXT_ALIGN_LEFT);
  heading=text(top,"",100,4,UI_STATUS_CONTENT_RIGHT-100,16,&lv_font_montserrat_14,UI_ACCENT);
  ui_pixel_status_text_align(heading,100,UI_STATUS_CONTENT_RIGHT-100,LV_TEXT_ALIGN_RIGHT);
@@ -211,7 +211,7 @@ void start(){
  lv_obj_set_width(hint,152);
  track=ui_pixel_panel_create(screen,16,259,208,6,UI_BORDER);lv_obj_set_style_border_width(track,0,0);
  meter=ui_pixel_panel_create(screen,16,259,2,6,gold);lv_obj_set_style_border_width(meter,0,0);
- ready_rule=text(screen,PASSPORT_TR("长声跳远，短声跳近", "長聲跳遠，短聲跳近"),12,91,216,22,&buddy_font_16,
+ ready_rule=text(screen,PASSPORT_TR("Long hum = far jump", "Long hum = far jump"),12,91,216,22,&buddy_font_16,
                  ui_theme_is_light()?gold:UI_TEXT);
  lv_obj_set_style_text_align(ready_rule,LV_TEXT_ALIGN_CENTER,0);
  auto *rule=ui_pixel_panel_create(screen,12,272,216,1,UI_BORDER);lv_obj_set_style_border_width(rule,0,0);
@@ -253,7 +253,7 @@ void on_key(uint8_t btn,app_btn_event_t event,uint16_t){
 }
 }
 extern const passport_app_t g_sound_jump_app={
- .id=APP_ID_SOUND_JUMP,.name=PASSPORT_TR("声音跳一跳", "聲音跳一跳"),.en_name="SOUND JUMP",.desc=PASSPORT_TR("长声跳远，短声跳近\n停声就跳", "長聲跳遠，短聲跳近\n停聲就跳"),.tag="VOICE GAME",.theme_color=gold,
+ .id=APP_ID_SOUND_JUMP,.name=PASSPORT_TR("Sound Jump", "Sound Jump"),.en_name="SOUND JUMP",.desc=PASSPORT_TR("Long hum = far jump\nStop to leap", "Long hum = far jump\nStop to leap"),.tag="VOICE GAME",.theme_color=gold,
  .init=init,.start=start,.stop=stop,.on_key=on_key,
  .key="sound_jump",.in_launcher=true,.openable=true,.toggleable=true
 };

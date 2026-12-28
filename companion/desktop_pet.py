@@ -215,14 +215,14 @@ CHARACTER_SKINS: dict[str, tuple[str, ...]] = {
 }
 
 DEFAULT_PET_NAMES: dict[str, str] = {
-    "rongrong": "绒绒",
-    "shiba": "豆柴",
-    "rabbit": "棉棉",
-    "penguin": "极光",
-    "xiaozhi": "小智",
-    "redpanda": "团团",
-    "duck": "啵啵",
-    "ghost": "云团",
+    "rongrong": "Rongrong",
+    "shiba": "Shiba",
+    "rabbit": "Cotton",
+    "penguin": "Aurora",
+    "xiaozhi": "Xiaozhi",
+    "redpanda": "Puff",
+    "duck": "Bobo",
+    "ghost": "Cloud",
 }
 
 
@@ -1070,7 +1070,7 @@ class _WinLayeredPet:
         wc.lpszClassName = "PassportStudioPet"
         u.RegisterClassExW(ct.byref(wc))
         ex = 0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000  # LAYERED|TRANSPARENT|TOPMOST|TOOLWINDOW|NOACTIVATE
-        self.hwnd = u.CreateWindowExW(ex, "PassportStudioPet", "绒绒", 0x80000000, 0, 0, 10, 10, None, None, hinst, None)
+        self.hwnd = u.CreateWindowExW(ex, "PassportStudioPet", "Rongrong", 0x80000000, 0, 0, 10, 10, None, None, hinst, None)
         if not self.hwnd:
             raise OSError(f"CreateWindowEx failed: {ct.get_last_error()}")
         dpi = 96

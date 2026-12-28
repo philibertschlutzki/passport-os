@@ -176,23 +176,23 @@ struct Menu {
         switch (screen) {
             case Screen::Root:
                 if (index == kResume)
-                    std::snprintf(out, capacity, PASSPORT_TR("继续 · %s", "繼續 · %s"),
+                    std::snprintf(out, capacity, PASSPORT_TR("Resume · %s", "Resume · %s"),
                                   radio_player_station(radio_player_station_index()).name);
-                else if (index == kRecent) text(PASSPORT_TR("最近听过", "最近聽過"));
-                else if (index == kCategory) text(PASSPORT_TR("分类找台", "分類找台"));
-                else if (index == kRegion) text(PASSPORT_TR("地区找台", "地區找台"));
+                else if (index == kRecent) text(PASSPORT_TR("Recent", "Recent"));
+                else if (index == kCategory) text(PASSPORT_TR("Categories", "Categories"));
+                else if (index == kRegion) text(PASSPORT_TR("Regions", "Regions"));
                 else if (index == kLocal)
-                    std::snprintf(out, capacity, PASSPORT_TR("本地电台 · %u台", "本地電台 · %u台"), unsigned(local_count));
-                else text(phone_on ? PASSPORT_TR("手机耳机 · 已开启", "手機耳機 · 已開啟")
-                                   : PASSPORT_TR("手机耳机播放", "手機耳機播放"));
+                    std::snprintf(out, capacity, PASSPORT_TR("Local · %u", "Local · %u"), unsigned(local_count));
+                else text(phone_on ? PASSPORT_TR("Phone Audio · On", "Phone Audio · On")
+                                   : PASSPORT_TR("Phone Audio", "Phone Audio"));
                 break;
             case Screen::Recent:
-                text(result ? result->rows[index].name : PASSPORT_TR("听过的台会出现在这里", "聽過的台會出現在這裡"));
+                text(result ? result->rows[index].name : PASSPORT_TR("No recent stations", "No recent stations"));
                 break;
             case Screen::Categories: {
                 const auto stations = featured_count(index);
                 if (stations)
-                    std::snprintf(out, capacity, PASSPORT_TR("%s · 精选%u台", "%s · 精選%u台"),
+                    std::snprintf(out, capacity, PASSPORT_TR("%s · %u picks", "%s · %u picks"),
                                   radio_national::kCategories[index].name, unsigned(stations));
                 else text(radio_national::kCategories[index].name);
                 break;
@@ -200,21 +200,21 @@ struct Menu {
             case Screen::Featured: {
                 const auto channel = featured(index);
                 text(channel < radio_national::kCount ? radio_national::kChannels[channel].name
-                                                      : PASSPORT_TR("更多在线电台", "更多線上電台"));
+                                                      : PASSPORT_TR("More online stations", "More online stations"));
                 break;
             }
             case Screen::Regions:
-                std::snprintf(out, capacity, !index && region(0) == home_region ? PASSPORT_TR("%s · 本地", "%s · 本地") : "%s",
+                std::snprintf(out, capacity, !index && region(0) == home_region ? PASSPORT_TR("%s · Local", "%s · Local") : "%s",
                               radio_filter_name(RadioFilter::Region, region(index)));
                 break;
             case Screen::Local: text(radio_player_local_station(index).name); break;
             case Screen::Results:
-                if (loading) text(PASSPORT_TR("正在读取目录", "正在讀取目錄"));
+                if (loading) text(PASSPORT_TR("Loading catalog", "Loading catalog"));
                 else if (result && index < result->count) text(result->rows[index].name);
-                else if (!index) text(result ? PASSPORT_TR("本页无台 · 重试", "本頁無台 · 重試")
-                                             : PASSPORT_TR("加载失败 · 重试", "載入失敗 · 重試"));
+                else if (!index) text(result ? PASSPORT_TR("Empty · Retry", "Empty · Retry")
+                                             : PASSPORT_TR("Failed · Retry", "Failed · Retry"));
                 else text(result && result->more && index == (result->count ? result->count : 1)
-                              ? PASSPORT_TR("下一页", "下一頁") : PASSPORT_TR("上一页", "上一頁"));
+                              ? PASSPORT_TR("Next page", "Next page") : PASSPORT_TR("Prev page", "Prev page"));
                 break;
             default: text("");
         }
@@ -222,16 +222,16 @@ struct Menu {
 
     const char *hint() const {
         if (notice) return notice;
-        const char *const pick = PASSPORT_TR("上下选择 · 确定收听", "上下選擇 · 確定收聽");
-        const char *const enter = PASSPORT_TR("上下选择 · 确定进入", "上下選擇 · 確定進入");
+        const char *const pick = PASSPORT_TR("UP/DN Select · OK Play", "UP/DN Select · OK Play");
+        const char *const enter = PASSPORT_TR("UP/DN Select · OK Open", "UP/DN Select · OK Open");
         switch (screen) {
             case Screen::Root: return cursor == kResume ? pick : enter;
-            case Screen::Recent: return result ? pick : PASSPORT_TR("听满 5 秒就会记住", "聽滿 5 秒就會記住");
+            case Screen::Recent: return result ? pick : PASSPORT_TR("Saved after 5 s play", "Saved after 5 s play");
             case Screen::Local: return pick;
             case Screen::Featured: return cursor < featured_count(category) ? pick : enter;
             case Screen::Results:
-                return loading ? PASSPORT_TR("正在连接在线目录", "正在連線至線上目錄") :
-                       result && cursor < result->count ? pick : PASSPORT_TR("按确定继续", "按確定繼續");
+                return loading ? PASSPORT_TR("Connecting catalog", "Connecting catalog") :
+                       result && cursor < result->count ? pick : PASSPORT_TR("Press OK to continue", "Press OK to continue");
             default: return enter;
         }
     }
@@ -240,17 +240,17 @@ struct Menu {
         const std::size_t n = count();
         const char *title = "";
         switch (screen) {
-            case Screen::Root: title = PASSPORT_TR("已暂停 · 选台", "已暫停 · 選台"); break;
-            case Screen::Recent: title = PASSPORT_TR("最近听过", "最近聽過"); break;
-            case Screen::Categories: title = PASSPORT_TR("分类找台", "分類找台"); break;
+            case Screen::Root: title = PASSPORT_TR("Paused · Stations", "Paused · Stations"); break;
+            case Screen::Recent: title = PASSPORT_TR("Recent", "Recent"); break;
+            case Screen::Categories: title = PASSPORT_TR("Categories", "Categories"); break;
             case Screen::Featured: title = radio_national::kCategories[category].name; break;
-            case Screen::Regions: title = PASSPORT_TR("地区找台", "地區找台"); break;
-            case Screen::Local: title = PASSPORT_TR("本地电台", "本地電台"); break;
+            case Screen::Regions: title = PASSPORT_TR("Regions", "Regions"); break;
+            case Screen::Local: title = PASSPORT_TR("Local", "Local"); break;
             case Screen::Results: title = radio_filter_name(query.filter, query.option); break;
             default: break;
         }
         if (screen == Screen::Results)
-            std::snprintf(view.title, sizeof(view.title), PASSPORT_TR("%s · 第%u页", "%s · 第%u頁"), title, unsigned(query.page + 1));
+            std::snprintf(view.title, sizeof(view.title), PASSPORT_TR("%s · P.%u", "%s · P.%u"), title, unsigned(query.page + 1));
         else std::snprintf(view.title, sizeof(view.title), "%s", title);
         if (!loading && n)
             std::snprintf(view.counter, sizeof(view.counter), "%02u/%02u", unsigned(cursor + 1), unsigned(n));

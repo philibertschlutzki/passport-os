@@ -40,9 +40,9 @@ void save_recent(Session &v, const Recent &r) { v.recent=r; }
         code += function(source, sig)
     return code + '} }\n' + r'''
 using namespace podcast;
-const char *const kNothingNew = "暂无可播放的新单集";
-const char *const kChoose = "上次已听完，请选择单集";
-const char *const kNothing = "暂无可播放单集";
+const char *const kNothingNew = "No new playable episodes";
+const char *const kChoose = "Finished, pick episode";
+const char *const kNothing = "No playable episodes";
 constexpr uint32_t kDay = 86400, kEpoch = 1700000000;
 constexpr auto kNew = PageOrder::NewestFirst, kOld = PageOrder::OldestFirst;
 

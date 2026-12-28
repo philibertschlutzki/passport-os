@@ -158,7 +158,7 @@ void test_library() {
     const auto shown=[&] { view={}; menu.render(view); return view.rows[view.focus]; };
     // Pausing offers "resume" first, so OK twice pauses and plays.
     menu.open(6);
-    assert(menu.count()==View::kRows && !strcmp(shown(),"继续 · 正在听的台"));
+    assert(menu.count()==View::kRows && !strcmp(shown(),"Resume · 正在听的台"));
     assert(menu.select()==Action::Resume);
     assert(enter(kPhone)==Action::Phone && menu.screen==Screen::Root);
     assert(enter(kLocal)==Action::Render && menu.screen==Screen::Local && menu.count()==6);
@@ -192,7 +192,7 @@ void test_library() {
                 if (i+1<menu.count()) menu.move(1);
             }
             if (category.keyword) {
-                assert(!strcmp(shown(),"更多在线电台") && menu.select()==Action::Load && menu.query.option==c);
+                assert(!strcmp(shown(),"More online stations") && menu.select()==Action::Load && menu.query.option==c);
                 menu.back();
                 assert(menu.screen==Screen::Featured && menu.cursor==stations);
             } else assert(menu.count()==stations);
@@ -210,25 +210,25 @@ void test_library() {
     // Regions: the listener's province first, every province once.
     menu.home_region=18;
     enter(kRegion);
-    assert(!strcmp(shown(),"广东 · 本地") && menu.region(0)==18 && menu.region(1)==0 && menu.region(18)==17 && menu.region(19)==19);
+    assert(!strcmp(shown(),"Guangdong · Local") && menu.region(0)==18 && menu.region(1)==0 && menu.region(18)==17 && menu.region(19)==19);
     bool seen[34]={};
     for (std::size_t i=0;i<34;++i) { assert(!seen[menu.region(i)]); seen[menu.region(i)]=true; }
     assert(menu.select()==Action::Load && menu.loading && menu.query.option==18 && !menu.query.offset);
     menu.move(1);
     assert(menu.select()==Action::Render && !menu.cursor);  // nothing to choose while loading
     menu.finish(nullptr);
-    assert(menu.count()==1 && !strcmp(shown(),"加载失败 · 重试") && menu.select()==Action::Load);
+    assert(menu.count()==1 && !strcmp(shown(),"Failed · Retry") && menu.select()==Action::Load);
     menu.finish(answer(8,true,11));
     assert(menu.count()==9 && menu.select()==Action::Play);
     menu.move(-1);
-    assert(!strcmp(shown(),"下一页") && menu.select()==Action::Load && menu.query.page==1 && menu.query.offset==11 && !menu.result);
+    assert(!strcmp(shown(),"Next page") && menu.select()==Action::Load && menu.query.page==1 && menu.query.offset==11 && !menu.result);
     menu.finish(answer(3,true,40));
     menu.move(3);
-    assert(!strcmp(shown(),"下一页"));
+    assert(!strcmp(shown(),"Next page"));
     menu.move(1);
-    assert(!strcmp(shown(),"上一页") && menu.select()==Action::Load && !menu.query.page && !menu.query.offset);
+    assert(!strcmp(shown(),"Prev page") && menu.select()==Action::Load && !menu.query.page && !menu.query.offset);
     menu.finish(answer(0,false));
-    assert(!strcmp(shown(),"本页无台 · 重试"));
+    assert(!strcmp(shown(),"Empty · Retry"));
     menu.back();
     assert(menu.screen==Screen::Regions && !menu.cursor && !menu.loading);
     menu.move(-1);
@@ -311,7 +311,7 @@ int main(int argc,char **argv) {
     auto n=radio_catalog_discover_location(preferred,stations,8,&location,cancel);
     assert(n==8&&ip_requests==0&&queries.size()==2);
     assert(!std::strcmp(stations[0].name,"珠海交通875")&&stations[0].frequency_decihz==875);
-    assert(std::strstr(stations[0].description,"当地")&&std::strstr(stations[2].description,"省内"));unique(stations,n);
+    assert(std::strstr(stations[0].description,"Local")&&std::strstr(stations[2].description,"Province"));unique(stations,n);
 
     // Voice handover stops after finding its target; browsing still tops up.
     // A missing named station must keep looking in the province directory.
@@ -332,7 +332,7 @@ int main(int argc,char **argv) {
     reset();
     station_search_fixture="["+station("经济之声北京","http://search/economy")+"]";
     n=radio_catalog_search_station("经济之声",stations,8,&location,cancel);
-    assert(n==1&&!std::strcmp(stations[0].name,"经济之声北京")&&std::strstr(stations[0].description,"名称搜索"));
+    assert(n==1&&!std::strcmp(stations[0].name,"经济之声北京")&&std::strstr(stations[0].description,"Search"));
 
     reset();
     city_fixture="["+station("一台","http://unique/live")+"]";

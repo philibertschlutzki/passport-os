@@ -66,10 +66,10 @@ def _cstr(raw: bytes) -> str:
 
 def _parse_app_desc(data: bytes, offset: int) -> dict[str, str]:
     if len(data) < offset + 0xB0:
-        raise ValueError("固件缺少应用描述头（esp_app_desc_t）")
+        raise ValueError("Firmware is missing application descriptor header (esp_app_desc_t)")
     magic = struct.unpack_from("<I", data, offset)[0]
     if magic != ESP_APP_DESC_MAGIC:
-        raise ValueError("未检测到有效的应用描述头（magic 不匹配）")
+        raise ValueError("No valid application descriptor header found (magic mismatch)")
     return {
         "version": _cstr(data[offset + 0x10 : offset + 0x30]),
         "project_name": _cstr(data[offset + 0x30 : offset + 0x50]),
@@ -81,7 +81,7 @@ def _parse_app_desc(data: bytes, offset: int) -> dict[str, str]:
 
 def _parse_and_verify_partitions(table: bytes) -> list[Partition]:
     if len(table) < PARTITION_TABLE_SIZE:
-        raise ValueError("完整镜像分区表长度不足")
+        raise ValueError("Full image partition table is too short")
     partitions: list[Partition] = []
     found_md5 = False
     for cursor in range(0, PARTITION_TABLE_SIZE, PARTITION_ENTRY.size):
@@ -92,33 +92,33 @@ def _parse_and_verify_partitions(table: bytes) -> list[Partition]:
             expected = hashlib.md5(table[:cursor]).digest()
             actual = table[cursor + 16 : cursor + 32]
             if actual != expected:
-                raise ValueError("完整镜像分区表 MD5 校验失败")
+                raise ValueError("Full image partition table MD5 verification failed")
             found_md5 = True
             break
         if magic != 0x50AA:
-            raise ValueError(f"完整镜像分区表项无效（偏移 0x{cursor:x}）")
+            raise ValueError(f"Invalid full image partition table entry (offset 0x{cursor:x})")
         _, kind, subtype, offset, size, label_raw, _ = PARTITION_ENTRY.unpack_from(table, cursor)
         label = label_raw.split(b"\0", 1)[0].decode("ascii", errors="strict")
         if not label or not size or offset < 0x9000 or offset + size > FLASH_SIZE:
-            raise ValueError(f"分区边界异常：{label!r}")
+            raise ValueError(f"Invalid partition bounds: {label!r}")
         partitions.append(Partition(kind, subtype, offset, size, label))
 
     if not partitions or not found_md5:
-        raise ValueError("完整镜像缺少有效的分区表或 MD5 标记")
+        raise ValueError("Full image is missing a valid partition table or MD5 marker")
 
     by_label = {item.label: item for item in partitions}
     for label, spec in EXPECTED_PARTITIONS.items():
         part = by_label.get(label)
         if part is None or (part.kind, part.subtype, part.offset, part.size) != spec:
-            raise ValueError(f"分区布局不匹配（{label}），该镜像不适用于当前 Passport OS 布局")
+            raise ValueError(f"Partition layout mismatch ({label}); image does not match current Passport OS layout")
 
     ordered = sorted(partitions, key=lambda item: item.offset)
     for left, right in zip(ordered, ordered[1:]):
         if left.end > right.offset:
-            raise ValueError(f"分区存在重叠：{left.label} 与 {right.label}")
+            raise ValueError(f"Overlapping partitions: {left.label} and {right.label}")
     for item in partitions:
         if item.label != "recovery" and item.offset < RECOVERY_OFFSET + RECOVERY_SIZE and RECOVERY_OFFSET < item.end:
-            raise ValueError(f"分区 {item.label} 侵入保留的 Recovery 区域")
+            raise ValueError(f"Partition {item.label} overlaps reserved Recovery region")
     return partitions
 
 
@@ -126,19 +126,19 @@ def inspect_firmware_image(path: str | Path) -> dict[str, Any]:
     """Inspect a local .bin file and verify whether it is a valid Passport OS app or full image."""
     p = Path(path).expanduser()
     if not p.is_file():
-        raise ValueError("固件文件不存在")
+        raise ValueError("Firmware file does not exist")
     if p.suffix.lower() != ".bin":
-        raise ValueError("请选择 .bin 格式的固件文件")
+        raise ValueError("Please select a .bin firmware file")
 
     size = p.stat().st_size
     if size <= 0x1000:
-        raise ValueError("固件文件过小，不是有效的 ESP32-C3 固件")
+        raise ValueError("Firmware file is too small to be valid ESP32-C3 firmware")
     if size > FLASH_SIZE:
-        raise ValueError(f"固件超过 8 MB Flash 上限（{size:,} B）")
+        raise ValueError(f"Firmware exceeds 8 MB Flash limit ({size:,} B)")
 
     data = p.read_bytes()
     if data[0] != ESP_IMAGE_MAGIC:
-        raise ValueError("文件头缺少 ESP 镜像魔数（0xE9），请确认未选错文件")
+        raise ValueError("Missing ESP image magic byte (0xE9) in header. Please make sure you selected the right file.")
 
     sha256 = hashlib.sha256(data).hexdigest()
 
@@ -150,7 +150,7 @@ def inspect_firmware_image(path: str | Path) -> dict[str, Any]:
                 "path": str(p.resolve()),
                 "name": p.name,
                 "kind": "app",
-                "kind_label": "应用升级镜像（保留配置与资料）",
+                "kind_label": "App upgrade image (keeps settings and data)",
                 "target_offset": "0x10000",
                 "size": size,
                 "sha256": sha256,
@@ -162,21 +162,21 @@ def inspect_firmware_image(path: str | Path) -> dict[str, Any]:
     if size > APP_OFFSET + 0xD0 and len(data) >= PARTITION_TABLE_OFFSET + PARTITION_TABLE_SIZE:
         _parse_and_verify_partitions(data[PARTITION_TABLE_OFFSET : PARTITION_TABLE_OFFSET + PARTITION_TABLE_SIZE])
         if data[APP_OFFSET] != ESP_IMAGE_MAGIC:
-            raise ValueError("完整镜像 0x10000 处缺少有效的应用程序头")
+            raise ValueError("Full image is missing a valid app header at 0x10000")
         desc = _parse_app_desc(data, APP_OFFSET + 0x20)
         return {
             "ok": True,
             "path": str(p.resolve()),
             "name": p.name,
             "kind": "full",
-            "kind_label": "完整初始化镜像（写入 0x0）",
+            "kind_label": "Full initial image (writes to 0x0)",
             "target_offset": "0x0",
             "size": size,
             "sha256": sha256,
             **desc,
         }
 
-    raise ValueError("无法识别为 Passport OS 应用镜像（*-app.bin）或完整镜像（*-full.bin）")
+    raise ValueError("Not recognized as a Passport OS app image (*-app.bin) or full image (*-full.bin)")
 
 
 def default_backup_dir() -> Path:
@@ -228,7 +228,7 @@ def resolve_esptool_command() -> list[str]:
     exe = shutil.which("esptool") or shutil.which("esptool.py")
     if exe:
         return [exe]
-    raise RuntimeError("未检测到 esptool，请先运行 pip install -r companion/requirements.txt。")
+    raise RuntimeError("esptool not found. Please run pip install -r companion/requirements.txt first.")
 
 
 def _sha256_file(path: Path) -> str:
@@ -258,7 +258,7 @@ class FirmwareFlasher:
         self._state = "idle"  # idle | running | done | error | cancelled
         self._operation = ""  # backup | upgrade | full_flash
         self._phase = ""
-        self._message = "就绪"
+        self._message = "Ready"
         self._percent = 0
         self._port = ""
         self._backup_path = ""
@@ -385,7 +385,7 @@ class FirmwareFlasher:
         with self._lock:
             if self._cancel_requested:
                 proc.terminate()
-                raise InterruptedError("操作已取消")
+                raise InterruptedError("Operation cancelled")
             self._proc = proc
         try:
             assert proc.stdout is not None
@@ -403,7 +403,7 @@ class FirmwareFlasher:
                         if m:
                             inner = max(0, min(100, int(m.group(1))))
                             scaled = pct_start + int((pct_end - pct_start) * inner / 100)
-                            self._set_progress(phase, f"{phase_label}（{inner}%）", scaled)
+                            self._set_progress(phase, f"{phase_label} ({inner}%)", scaled)
                 elif ch:
                     buf += ch
             if buf.strip():
@@ -412,9 +412,9 @@ class FirmwareFlasher:
             with self._lock:
                 cancelled = self._cancel_requested
             if cancelled:
-                raise InterruptedError("操作已取消")
+                raise InterruptedError("Operation cancelled")
             if rc != 0:
-                raise RuntimeError(f"esptool 返回错误码 {rc}，请检查串口连接并重试")
+                raise RuntimeError(f"esptool exited with code {rc}. Check the serial connection and try again.")
         finally:
             with self._lock:
                 if self._proc is proc:
@@ -432,14 +432,14 @@ class FirmwareFlasher:
             ["0x0", hex(FLASH_SIZE), str(target)],
             after=after,
         )
-        self._run_esptool(cmd, "backup", "正在备份整片 Flash（8 MB）", pct_start, pct_end)
+        self._run_esptool(cmd, "backup", "Backing up full Flash (8 MB)", pct_start, pct_end)
         if not target.is_file() or target.stat().st_size != FLASH_SIZE:
-            raise RuntimeError("整片备份文件不完整，已中止后续写入以保护设备数据")
+            raise RuntimeError("Full backup file is incomplete. Aborted flashing to protect device data.")
         sha = _sha256_file(target)
         with self._lock:
             self._backup_path = str(target)
             self._backup_sha256 = sha
-        self._append_log(f"备份完成：{target} (SHA256: {sha[:12]}…)")
+        self._append_log(f"Backup complete: {target} (SHA256: {sha[:12]}…)")
         return target
 
     def _do_flash_and_verify(
@@ -462,7 +462,7 @@ class FirmwareFlasher:
         self._run_esptool(
             write_cmd,
             "write",
-            f"正在写入 {offset_hex}（{image['name']}）",
+            f"Writing {offset_hex} ({image['name']})",
             pct_write_start,
             pct_write_end,
         )
@@ -479,20 +479,20 @@ class FirmwareFlasher:
             self._run_esptool(
                 verify_cmd,
                 "verify",
-                f"正在读回校验 {offset_hex}（SHA256）",
+                f"Verifying readback at {offset_hex} (SHA256)",
                 pct_write_end,
                 pct_verify_end,
             )
             if not verify_path.is_file() or verify_path.stat().st_size != image["size"]:
-                raise RuntimeError("读回校验文件长度不匹配")
+                raise RuntimeError("Readback verification file size mismatch")
             actual_sha = _sha256_file(verify_path)
             if actual_sha != image["sha256"]:
                 raise RuntimeError(
-                    f"读回 SHA256 校验失败（期望 {image['sha256'][:12]}…，实际 {actual_sha[:12]}…）"
+                    f"Readback SHA256 mismatch (expected {image['sha256'][:12]}…, got {actual_sha[:12]}…)"
                 )
             with self._lock:
                 self._verified_sha256 = actual_sha
-            self._append_log(f"读回校验一致：SHA256 {actual_sha}")
+            self._append_log(f"Readback verified: SHA256 {actual_sha}")
 
     def reserve_for_studio(self, reserve: bool) -> bool:
         with self._lock:
@@ -504,16 +504,16 @@ class FirmwareFlasher:
     def _launch(self, operation: str, port: str, worker: Callable[[], None]) -> dict[str, Any]:
         clean_port = str(port or "").strip()
         if not clean_port:
-            return {"ok": False, "error": "missing_port", "message": "请先选择设备串口。"}
+            return {"ok": False, "error": "missing_port", "message": "Please select a serial port first."}
         with self._lock:
             if self._running or self._studio_updating:
-                return {"ok": False, "error": "busy", "message": "已有串口任务正在执行，请等待完成或先取消。"}
+                return {"ok": False, "error": "busy", "message": "A serial task is already running. Wait for it to finish or cancel it first."}
             self._running = True
             self._cancel_requested = False
             self._state = "running"
             self._operation = operation
             self._phase = "starting"
-            self._message = "正在准备任务…"
+            self._message = "Preparing task…"
             self._percent = 0
             self._port = clean_port
             self._verified_sha256 = ""
@@ -528,24 +528,24 @@ class FirmwareFlasher:
                     self._phase = "done"
                     self._percent = 100
                     if operation == "backup":
-                        self._message = f"整片备份完成：{self._backup_path}"
+                        self._message = f"Full backup complete: {self._backup_path}"
                     elif operation == "upgrade":
-                        self._message = "安全升级并读回校验通过，设备已重启！"
+                        self._message = "Safe upgrade and readback verification passed. Device rebooted!"
                     elif operation == "online_upgrade":
-                        self._message = f"已升级到 {self._target_version}，读回校验通过，设备已重启！"
+                        self._message = f"Upgraded to {self._target_version} with readback verified. Device rebooted!"
                     else:
-                        self._message = "完整镜像烧录并读回校验通过，设备已重启！"
+                        self._message = "Full image flashed and readback verified. Device rebooted!"
             except InterruptedError as exc:
                 with self._lock:
                     self._state = "cancelled"
                     self._phase = "cancelled"
-                    self._message = str(exc) or "操作已取消"
+                    self._message = str(exc) or "Operation cancelled"
             except Exception as exc:
-                self._append_log(f"错误：{exc}")
+                self._append_log(f"Error: {exc}")
                 with self._lock:
                     self._state = "error"
                     self._phase = "error"
-                    self._message = str(exc) or "串口操作失败"
+                    self._message = str(exc) or "Serial operation failed"
             finally:
                 with self._lock:
                     self._running = False
@@ -580,7 +580,7 @@ class FirmwareFlasher:
             return {
                 "ok": False,
                 "error": "wrong_image_kind",
-                "message": "「保留数据升级」仅允许应用镜像（*-app.bin）。若需刷完整镜像请使用下方高风险入口。",
+                "message": "Keep-data upgrade only accepts app images (*-app.bin). To flash a full image, use the high-risk option below.",
             }
         target_dir = Path(backup_dir).expanduser() if backup_dir else default_backup_dir()
 
@@ -614,34 +614,34 @@ class FirmwareFlasher:
                 return release_finder()
             result = release_status(channel=locale, live=True)
             if not result["ok"]:
-                raise ValueError("暂时无法确认固件版本，请重新检查更新。")
+                raise ValueError("Could not verify firmware version. Please check for updates again.")
             return result["release"]
         fetch = downloader or download_app_image
         target_dir = Path(backup_dir).expanduser() if backup_dir else default_backup_dir()
         ddir = download_dir or default_backup_dir().parent / "firmware-downloads"
 
         def _work() -> None:
-            self._set_progress("download", "正在查询 GitHub 最新版本…", 1)
+            self._set_progress("download", "Checking latest release on GitHub…", 1)
             info = find()
             if info and expected_sha256 is not None and (not expected_sha256 or info.get("sha256") != expected_sha256):
-                raise ValueError("固件版本已变化，请重新检查更新并确认。")
+                raise ValueError("Firmware release changed. Please check for updates and confirm again.")
             if not info:
-                raise ValueError("GitHub 上没有找到可用的应用固件（*-app.bin）")
+                raise ValueError("No app firmware (*-app.bin) found on GitHub")
             if is_newer(current_version, info["version"]):
-                raise ValueError("当前设备版本较新，已阻止在线降级。")
+                raise ValueError("Current device version is newer. Online downgrade blocked.")
             with self._lock:
                 self._target_version = info["version"]
-            self._append_log(f"最新版本 {info['version']}：{info['asset_name']}（{info['size']:,} B）")
+            self._append_log(f"Latest version {info['version']}: {info['asset_name']} ({info['size']:,} B)")
 
             def _progress(done: int, total: int) -> None:
                 pct = done * 100 // total if total else 0
-                self._set_progress("download", f"正在下载 {info['version']}（{pct}%）", 1 + pct * 13 // 100)
+                self._set_progress("download", f"Downloading {info['version']} ({pct}%)", 1 + pct * 13 // 100)
 
             path = fetch(info, ddir, cancelled=lambda: self._cancel_requested, progress=_progress)
             image = inspect_firmware_image(path)
             if image["kind"] != "app" or image.get("version") != info["version"] or image.get("project_name") != "passport-os":
-                raise ValueError("下载的文件不是对应版本的 Passport OS 应用镜像，已停止升级")
-            self._append_log(f"下载完成并校验 SHA256：{image['sha256']}")
+                raise ValueError("Downloaded file is not the matching Passport OS app image. Upgrade stopped.")
+            self._append_log(f"Download complete and SHA256 verified: {image['sha256']}")
             prefix = self._command_resolver()
             if not skip_backup:
                 self._do_backup(prefix, port.strip(), target_dir, after="no-reset", pct_start=15, pct_end=50)
@@ -663,7 +663,7 @@ class FirmwareFlasher:
             return {
                 "ok": False,
                 "error": "confirm_required",
-                "message": "请在确认框中输入 FULL 后再执行完整镜像烧录（0x0）。",
+                "message": "Type FULL in the confirmation box before flashing a full image (0x0).",
             }
         try:
             image = inspect_firmware_image(image_path)
@@ -673,7 +673,7 @@ class FirmwareFlasher:
             return {
                 "ok": False,
                 "error": "app_on_zero_forbidden",
-                "message": "严禁将应用镜像（*-app.bin）写入 0x0，否则设备将无法启动！请选择 *-full.bin。",
+                "message": "Never flash an app image (*-app.bin) to 0x0 — the device will not boot! Please select *-full.bin.",
             }
         target_dir = Path(backup_dir).expanduser() if backup_dir else default_backup_dir()
 
@@ -690,12 +690,12 @@ class FirmwareFlasher:
     def cancel(self, force: bool = False) -> dict[str, Any]:
         with self._lock:
             if not self._running:
-                return {"ok": False, "error": "not_running", "message": "当前没有运行中的串口任务。"}
+                return {"ok": False, "error": "not_running", "message": "No serial task is currently running."}
             # Killing esptool mid-write leaves a half-written partition the
             # device cannot boot from; only Studio shutdown may force it.
             if self._phase == "write" and not force:
                 return {"ok": False, "error": "writing",
-                        "message": "正在写入固件，中断会导致设备无法启动，请等待写入完成。"}
+                        "message": "Firmware write in progress. Interrupting it can brick the device. Please wait for it to finish."}
             self._cancel_requested = True
             proc = self._proc
         if proc is not None:
@@ -707,7 +707,7 @@ class FirmwareFlasher:
                     proc.kill()
             except OSError:
                 pass
-        return {"ok": True, "message": "正在取消操作…"}
+        return {"ok": True, "message": "Cancelling operation…"}
 
     def shutdown(self) -> None:
         if self._running:

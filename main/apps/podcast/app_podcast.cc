@@ -291,7 +291,7 @@ bool fetch(Session &v, unsigned page = 1, uint32_t retry_episode = 0, Landing la
     v.landing = landing;
     if (!WifiManager::GetInstance().IsConnected()) {
         v.waiting = {(v.view == View::Episodes || retry_episode) ? WifiAction::Episodes : WifiAction::Catalog, page, retry_episode};
-        v.message = PASSPORT_TR("等待 Wi-Fi 连接", "等待 Wi-Fi 連線");
+        v.message = PASSPORT_TR("Waiting for Wi-Fi", "Waiting for Wi-Fi");
         return true;
     }
     request = new (std::nothrow) Request;
@@ -315,10 +315,10 @@ bool fetch(Session &v, unsigned page = 1, uint32_t retry_episode = 0, Landing la
     if (!request || xTaskCreate(fetch_task, "podcast_list", 6144, request, 4, nullptr) != pdPASS) {
         delete request;
         request = nullptr;
-        v.message = PASSPORT_TR("内存不足，请重试", "記憶體不足，請重試");
+        v.message = PASSPORT_TR("Low memory, retry", "Low memory, retry");
         return false;
     }
-    v.message = retry_episode || v.view == View::Episodes ? PASSPORT_TR("正在获取单集", "正在取得單集") : PASSPORT_TR("正在获取播客", "正在取得 Podcast");
+    v.message = retry_episode || v.view == View::Episodes ? PASSPORT_TR("Loading episodes", "Loading episodes") : PASSPORT_TR("Loading shows", "Loading shows");
     return true;
 }
 
@@ -385,15 +385,15 @@ bool finish_fetch(Session &v) {
             play(v);
             v.urls_refreshed = true;
         }
-        else if (current) v.message = PASSPORT_TR("单集获取失败，按确定重试", "單集取得失敗，按確定重試");
+        else if (current) v.message = PASSPORT_TR("Load failed · OK Retry", "Load failed · OK Retry");
         return current;
     }
     if (v.view == View::Programs && !done->program) {
-        if (!done->ok || (!done->programs.count && v.programs.count)) v.message = v.programs.count ? PASSPORT_TR("刷新失败 · 长按上键重试", "更新失敗 · 長按上鍵重試") : PASSPORT_TR("节目获取失败，按确定重试", "節目取得失敗，按確定重試");
+        if (!done->ok || (!done->programs.count && v.programs.count)) v.message = v.programs.count ? PASSPORT_TR("Refresh failed · Hold UP", "Refresh failed · Hold UP") : PASSPORT_TR("Load failed · OK Retry", "Load failed · OK Retry");
         else {
             v.programs = done->programs;
             v.program = 0;
-            v.message = v.programs.count ? nullptr : PASSPORT_TR("没有找到节目", "沒有找到節目");
+            v.message = v.programs.count ? nullptr : PASSPORT_TR("No shows found", "No shows found");
         }
         delete done;
         if (!v.autoplay || !v.programs.count) { v.autoplay = false; return true; }
@@ -401,7 +401,7 @@ bool finish_fetch(Session &v) {
             const auto found = match_program(v.programs, v.query);
             if (found == v.programs.count) {
                 v.autoplay = false;
-                v.message = PASSPORT_TR("未找到同名节目，请选择", "找不到同名節目，請選擇");
+                v.message = PASSPORT_TR("No exact match, pick one", "No exact match, pick one");
                 return true;
             }
             v.program = found;
@@ -418,10 +418,10 @@ bool finish_fetch(Session &v) {
         v.page_data = std::move(done->result);
         v.selected = v.landing == Landing::LastItem ? v.page_data.count - 1 : 0;
         v.message = nullptr;
-    } else if (fetched) v.message = PASSPORT_TR("此页没有可显示的单集", "此頁沒有可顯示的單集");
+    } else if (fetched) v.message = PASSPORT_TR("No episodes on page", "No episodes on page");
     else if (v.view == View::Episodes && v.page_data.count && page != v.page) {
-        v.message = page > v.page ? PASSPORT_TR("翻页失败 · 长按下键重试", "翻頁失敗 · 長按下鍵重試") : PASSPORT_TR("翻页失败 · 长按上键重试", "翻頁失敗 · 長按上鍵重試");
-    } else v.message = PASSPORT_TR("列表获取失败，按确定重试", "列表取得失敗，按確定重試");
+        v.message = page > v.page ? PASSPORT_TR("Page failed · Hold DN", "Page failed · Hold DN") : PASSPORT_TR("Page failed · Hold UP", "Page failed · Hold UP");
+    } else v.message = PASSPORT_TR("Load failed · OK Retry", "Load failed · OK Retry");
     delete done;
 
     const unsigned count = v.page_data.count;
@@ -481,22 +481,22 @@ bool finish_fetch(Session &v) {
         return true;
     }
     v.autoplay = false;
-    if (fetched) v.message = !continuing ? PASSPORT_TR("暂无可播放单集", "暫無可播放單集")
-        : after == AfterFinished::Latest ? PASSPORT_TR("暂无可播放的新单集", "暫無可播放的新單集")
-        : PASSPORT_TR("上次已听完，请选择单集", "上次已聽完，請選擇單集");
+    if (fetched) v.message = !continuing ? PASSPORT_TR("No playable episodes", "No playable episodes")
+        : after == AfterFinished::Latest ? PASSPORT_TR("No new playable episodes", "No new playable episodes")
+        : PASSPORT_TR("Finished, pick episode", "Finished, pick episode");
     return true;
 }
 
 const char *status_text(RadioPlaybackState state) {
     switch (state) {
-        case RadioPlaybackState::Stopped: return PASSPORT_TR("已暂停", "已暫停");
+        case RadioPlaybackState::Stopped: return PASSPORT_TR("Paused", "Paused");
         case RadioPlaybackState::Connecting:
-            return phone_relay::active() && !phone_relay::connected() ? PASSPORT_TR("等待手机", "等待手機") : PASSPORT_TR("连接中", "連線中");
-        case RadioPlaybackState::Buffering: return PASSPORT_TR("缓冲中", "緩衝中");
-        case RadioPlaybackState::Playing: return "播放中";
-        case RadioPlaybackState::Reconnecting: return PASSPORT_TR("重连中", "重連中");
-        case RadioPlaybackState::Error: return PASSPORT_TR("播放失败", "播放失敗");
-        case RadioPlaybackState::Finished: return "已播完";
+            return phone_relay::active() && !phone_relay::connected() ? PASSPORT_TR("Wait phone", "Wait phone") : PASSPORT_TR("Connecting", "Connecting");
+        case RadioPlaybackState::Buffering: return PASSPORT_TR("Buffering", "Buffering");
+        case RadioPlaybackState::Playing: return "Playing";
+        case RadioPlaybackState::Reconnecting: return PASSPORT_TR("Retrying", "Retrying");
+        case RadioPlaybackState::Error: return PASSPORT_TR("Error", "Error");
+        case RadioPlaybackState::Finished: return "Finished";
     }
     return "";
 }
@@ -514,15 +514,15 @@ uint32_t status_color(RadioPlaybackState state) {
 
 void format_plays(uint32_t plays, char *out, std::size_t capacity) {
     if (plays >= 100000000u) {
-        std::snprintf(out, capacity, PASSPORT_TR("%lu.%lu亿次播放", "%lu.%lu億次播放"),
+        std::snprintf(out, capacity, PASSPORT_TR("%lu.%luB plays", "%lu.%luB plays"),
                       static_cast<unsigned long>(plays / 100000000u),
                       static_cast<unsigned long>((plays / 10000000u) % 10u));
     } else if (plays >= 10000u) {
-        std::snprintf(out, capacity, PASSPORT_TR("%lu万次播放", "%lu萬次播放"), static_cast<unsigned long>(plays / 10000u));
+        std::snprintf(out, capacity, PASSPORT_TR("%lu0K plays", "%lu0K plays"), static_cast<unsigned long>(plays / 10000u));
     } else if (plays > 0u) {
-        std::snprintf(out, capacity, "%lu次播放", static_cast<unsigned long>(plays));
+        std::snprintf(out, capacity, "%lu plays", static_cast<unsigned long>(plays));
     } else {
-        std::snprintf(out, capacity, PASSPORT_TR("精选节目", "精選節目"));
+        std::snprintf(out, capacity, PASSPORT_TR("Featured", "Featured"));
     }
 }
 
@@ -532,25 +532,25 @@ void format_episode_meta(const Episode &ep, bool resume, bool finished, char *ou
         std::snprintf(dur, sizeof(dur), "%02u:%02u",
                       unsigned(ep.duration / 60), unsigned(ep.duration % 60));
     } else {
-        std::snprintf(dur, sizeof(dur), "%s", ep.paid ? PASSPORT_TR("付费单集", "付費單集") : PASSPORT_TR("免费单集", "免費單集"));
+        std::snprintf(dur, sizeof(dur), "%s", ep.paid ? PASSPORT_TR("Paid episode", "Paid episode") : PASSPORT_TR("Free episode", "Free episode"));
     }
-    const char *badge = (ep.duration && ep.paid) ? PASSPORT_TR(" · 需付费", " · 需付費")
-                      : !ep.paid && !ep.playable() ? PASSPORT_TR(" · 暂无音频", " · 暫無音訊") : resume ? PASSPORT_TR(" · 继续收听", " · 繼續收聽")
-                      : finished ? PASSPORT_TR(" · 已听完", " · 已聽完") : "";
+    const char *badge = (ep.duration && ep.paid) ? PASSPORT_TR(" · Paid", " · Paid")
+                      : !ep.paid && !ep.playable() ? PASSPORT_TR(" · No audio", " · No audio") : resume ? PASSPORT_TR(" · Resume", " · Resume")
+                      : finished ? PASSPORT_TR(" · Done", " · Done") : "";
     std::snprintf(out, capacity, "%s%s", dur, badge);
 }
 
 std::string feed_heading(const Session &v) {
     switch (v.feed) {
-        case Feed::Hot: return PASSPORT_TR("热门播客", "熱門 Podcast");
-        case Feed::Recommended: return std::string(PASSPORT_TR("今日主题 · ", "今日主題 · ")) + recommended_theme_name();
-        case Feed::Business: return PASSPORT_TR("商业资讯", "商業資訊");
-        case Feed::Story: return "故事人文";
-        case Feed::Crosstalk: return PASSPORT_TR("相声评书", "相聲評書");
-        case Feed::Resume: return PASSPORT_TR("继续收听", "繼續收聽");
+        case Feed::Hot: return PASSPORT_TR("Top Podcasts", "Top Podcasts");
+        case Feed::Recommended: return std::string(PASSPORT_TR("Today · ", "Today · ")) + recommended_theme_name();
+        case Feed::Business: return PASSPORT_TR("Business", "Business");
+        case Feed::Story: return "Stories";
+        case Feed::Crosstalk: return PASSPORT_TR("Comedy", "Comedy");
+        case Feed::Resume: return PASSPORT_TR("Resume", "Resume");
         case Feed::Search: return shown(v.query);
     }
-    return PASSPORT_TR("播客", "Podcast");
+    return PASSPORT_TR("Podcast", "Podcast");
 }
 
 void update_status_bar(bool force) {
@@ -771,12 +771,12 @@ void show_group(lv_obj_t *active) {
 void refresh() {
     if (!session) {
         show_group(list_group);
-        ui_pixel_label_set_text(list_heading, PASSPORT_TR("播客", "Podcast"));
+        ui_pixel_label_set_text(list_heading, PASSPORT_TR("Podcast", "Podcast"));
         ui_pixel_label_set_text(list_counter, "");
         for (std::size_t r = 0; r < kListSlots; ++r) set_visible(list_cards[r], false);
         set_visible(list_empty, true);
-        ui_pixel_label_set_text(list_empty, PASSPORT_TR("内存不足，请退出重试", "記憶體不足，請離開重試"));
-        set_footer(PASSPORT_TR("长按确定返回", "長按確定返回"), "");
+        ui_pixel_label_set_text(list_empty, PASSPORT_TR("Low memory, exit & retry", "Low memory, exit & retry"));
+        set_footer(PASSPORT_TR("Hold OK Back", "Hold OK Back"), "");
         return;
     }
     auto &v = *session;
@@ -802,7 +802,7 @@ void refresh() {
             lv_obj_invalidate(menu_hero);
         }
         if (has_resume) {
-            ui_pixel_label_set_text(menu_hero_tag, PASSPORT_TR("继续", "繼續"));
+            ui_pixel_label_set_text(menu_hero_tag, PASSPORT_TR("Resume", "Resume"));
             ui_pixel_text_color(menu_hero_tag, hero_active ? UI_ACCENT : UI_WARNING);
             ui_pixel_label_set_text(menu_hero_title, shown(v.recent.title).c_str());
             ui_pixel_text_color(menu_hero_title, hero_active ? UI_TEXT : UI_TEXT_DIM);
@@ -813,25 +813,25 @@ void refresh() {
             } else if (soft) {
                 sub[0] = '\0';
             } else if (v.recent.duration) {
-                std::snprintf(sub, sizeof(sub), PASSPORT_TR("上次单集 %02u:%02u", "上次單集 %02u:%02u"),
+                std::snprintf(sub, sizeof(sub), PASSPORT_TR("Last ep %02u:%02u", "Last ep %02u:%02u"),
                               unsigned(v.recent.duration / 60), unsigned(v.recent.duration % 60));
             } else {
-                std::snprintf(sub, sizeof(sub), PASSPORT_TR("按确定继续上次收听", "按確定繼續上次收聽"));
+                std::snprintf(sub, sizeof(sub), PASSPORT_TR("Press OK to resume", "Press OK to resume"));
             }
             ui_pixel_label_set_text(menu_hero_sub, sub);
         } else {
-            ui_pixel_label_set_text(menu_hero_tag, "卡座");
+            ui_pixel_label_set_text(menu_hero_tag, "DECK");
             ui_pixel_text_color(menu_hero_tag, UI_ACCENT);
-            ui_pixel_label_set_text(menu_hero_title, PASSPORT_TR("随身播客卡座", "隨身 Podcast 卡座"));
+            ui_pixel_label_set_text(menu_hero_title, PASSPORT_TR("Pocket Podcast", "Pocket Podcast"));
             ui_pixel_text_color(menu_hero_title, UI_TEXT_DIM);
-            ui_pixel_label_set_text(menu_hero_sub, soft ? "" : PASSPORT_TR("选频道或双击小智点播", "選頻道或雙擊小智點播"));
+            ui_pixel_label_set_text(menu_hero_sub, soft ? "" : PASSPORT_TR("Pick feed or 2x AI", "Pick feed or 2x AI"));
         }
 
         static constexpr const char *kChannelTitles[kMenuChannels]{
-            PASSPORT_TR("热门播客", "熱門 Podcast"), PASSPORT_TR("今日主题", "今日主題"), PASSPORT_TR("商业资讯", "商業資訊"), "故事人文", PASSPORT_TR("相声评书", "相聲評書"),
+            PASSPORT_TR("Top Podcasts", "Top Podcasts"), PASSPORT_TR("Daily Pick", "Daily Pick"), PASSPORT_TR("Business", "Business"), "Stories", PASSPORT_TR("Comedy", "Comedy"),
         };
         const char *const kChannelTags[kMenuChannels]{
-            PASSPORT_TR("精选热榜", "精選熱榜"), recommended_theme_name(), PASSPORT_TR("财经洞察", "財經洞察"), PASSPORT_TR("纪实叙事", "紀實敘事"), PASSPORT_TR("传统曲艺", "傳統曲藝"),
+            PASSPORT_TR("Top picks", "Top picks"), recommended_theme_name(), PASSPORT_TR("Finance", "Finance"), PASSPORT_TR("Non-fiction", "Non-fiction"), PASSPORT_TR("Talk shows", "Talk shows"),
         };
         for (std::size_t i = 0; i < kMenuChannels; ++i) {
             const unsigned focus_idx = has_resume ? static_cast<unsigned>(i + 1) : static_cast<unsigned>(i);
@@ -852,7 +852,7 @@ void refresh() {
             ui_pixel_label_set_text(menu_tags[i], kChannelTags[i]);
             ui_pixel_text_color(menu_tags[i], i == 1 && !soft ? (ui_theme_is_studio() ? UI_SECONDARY : UI_ACCENT) : UI_TEXT_DIM);
         }
-        set_footer(PASSPORT_TR("上下选择 · 确定打开", "上下選擇 · 確定開啟"), PASSPORT_TR("双击小智点播 · 长按返回", "雙擊小智點播 · 長按返回"));
+        set_footer(PASSPORT_TR("UP/DN Move · OK Open", "UP/DN Move · OK Open"), PASSPORT_TR("2x AI search · Hold Back", "2x AI search · Hold Back"));
         return;
     }
 
@@ -870,12 +870,12 @@ void refresh() {
             }
         } else {
             const std::string prog_title = v.program < v.programs.count
-                ? shown(v.programs.items[v.program].title) : std::string(PASSPORT_TR("播客", "Podcast"));
+                ? shown(v.programs.items[v.program].title) : std::string(PASSPORT_TR("Podcast", "Podcast"));
             ui_pixel_label_set_text(list_heading, prog_title.c_str());
             char cnt[24];
             const unsigned pages = v.page_data.total ? (v.page_data.total + kPageSize - 1) / kPageSize : 0;
-            if (pages) std::snprintf(cnt, sizeof(cnt), PASSPORT_TR("%u / %u 页", "%u / %u 頁"), v.page, pages);
-            else std::snprintf(cnt, sizeof(cnt), PASSPORT_TR("第 %u 页", "第 %u 頁"), v.page);
+            if (pages) std::snprintf(cnt, sizeof(cnt), PASSPORT_TR("%u / %u", "%u / %u"), v.page, pages);
+            else std::snprintf(cnt, sizeof(cnt), PASSPORT_TR("P.%u", "P.%u"), v.page);
             ui_pixel_label_set_text(list_counter, cnt);
         }
 
@@ -924,12 +924,12 @@ void refresh() {
         }
         set_visible(list_empty, visible == 0);
         if (visible == 0) {
-            ui_pixel_label_set_text(list_empty, v.message ? v.message : PASSPORT_TR("暂无内容", "暫無內容"));
+            ui_pixel_label_set_text(list_empty, v.message ? v.message : PASSPORT_TR("Empty", "Empty"));
         }
         if (is_programs) {
-            set_footer(v.message ? v.message : PASSPORT_TR("上下选择 · 确定选期", "上下選擇 · 確定選集"), PASSPORT_TR("长按上刷新 · 长按确定返回", "長按上更新 · 長按確定返回"));
+            set_footer(v.message ? v.message : PASSPORT_TR("UP/DN Move · OK Open", "UP/DN Move · OK Open"), PASSPORT_TR("Hold UP Refresh · Back", "Hold UP Refresh · Back"));
         } else {
-            set_footer(v.message ? v.message : PASSPORT_TR("上下选期 · 长按上下翻页", "上下選集 · 長按上下翻頁"), PASSPORT_TR("长按确定返回", "長按確定返回"));
+            set_footer(v.message ? v.message : PASSPORT_TR("UP/DN Ep · Hold Page", "UP/DN Ep · Hold Page"), PASSPORT_TR("Hold OK Back", "Hold OK Back"));
         }
         return;
     }
@@ -938,7 +938,7 @@ void refresh() {
     const auto playback = v.player_ready ? radio_player_episode() : EpisodePlayback{};
     const auto &ep = v.page_data.episodes[v.selected];
     const std::string prog_title = v.program < v.programs.count
-        ? shown(v.programs.items[v.program].title) : std::string(PASSPORT_TR("播客", "Podcast"));
+        ? shown(v.programs.items[v.program].title) : std::string(PASSPORT_TR("Podcast", "Podcast"));
     ui_pixel_label_set_text(player_program, prog_title.c_str());
     ui_pixel_label_set_text(player_title, shown(ep.title).c_str());
 
@@ -947,7 +947,7 @@ void refresh() {
     if (v.volume_notice && static_cast<int32_t>(lv_tick_get() - v.volume_until_ms) < 0) {
         vol_showing = true;
         char vol[24];
-        std::snprintf(vol, sizeof(vol), "音量 %u%%", unsigned(radio_player_volume()));
+        std::snprintf(vol, sizeof(vol), "Vol %u%%", unsigned(radio_player_volume()));
         ui_pixel_label_set_text(player_status, vol);
         ui_pixel_text_color(player_status, UI_AMBER);
         dot_col = UI_AMBER;
@@ -971,12 +971,12 @@ void refresh() {
 
     char sleep_note[40];
     const char *note = v.message ? v.message
-        : playback.state == RadioPlaybackState::Error ? PASSPORT_TR("播放中断，按确定重试", "播放中斷，按確定重試")
+        : playback.state == RadioPlaybackState::Error ? PASSPORT_TR("Stopped · OK Retry", "Stopped · OK Retry")
         : nullptr;
     uint32_t note_color = UI_WARNING;
     if (!note && v.stop_deadline) {
         const int64_t left = std::max<int64_t>(0, v.stop_deadline - esp_timer_get_time()) / 1000000;
-        std::snprintf(sleep_note, sizeof(sleep_note), PASSPORT_TR("定时 %02u:%02u 后暂停", "定時 %02u:%02u 後暫停"),
+        std::snprintf(sleep_note, sizeof(sleep_note), PASSPORT_TR("Sleep in %02u:%02u", "Sleep in %02u:%02u"),
                       unsigned(left / 60), unsigned(left % 60));
         note = sleep_note;
         note_color = UI_ACCENT;
@@ -1024,29 +1024,29 @@ void refresh() {
     }
     ui_pixel_label_set_text(player_time, time_buf);
     ui_pixel_label_set_text(player_quality, v.resume.backup ? "32K" : "64K");
-    set_footer(PASSPORT_TR("确定播放/暂停 · 上下音量", "確定播放/暫停 · 上下音量"), PASSPORT_TR("长按确定返回单集", "長按確定返回單集"));
+    set_footer(PASSPORT_TR("OK Play/Pause · UP/DN Vol", "OK Play/Pause · UP/DN Vol"), PASSPORT_TR("Hold OK Episodes", "Hold OK Episodes"));
 }
 
 void play(Session &v) {
     v.waiting = {};
     const auto &ep = v.page_data.episodes[v.selected];
-    if (!ep.playable()) { v.message = ep.paid ? PASSPORT_TR("此单集需要付费", "此單集需要付費") : PASSPORT_TR("此单集暂无音频", "此單集暫無音訊"); return; }
+    if (!ep.playable()) { v.message = ep.paid ? PASSPORT_TR("Paid episode", "Paid episode") : PASSPORT_TR("No audio available", "No audio available"); return; }
     const bool online = WifiManager::GetInstance().IsConnected();
     if (!online) {
         v.waiting = {WifiAction::Play, v.page, ep.id};
-        v.message = PASSPORT_TR("等待 Wi-Fi 连接", "等待 Wi-Fi 連線");
+        v.message = PASSPORT_TR("Waiting for Wi-Fi", "Waiting for Wi-Fi");
         return;
     }
     if (!v.player_ready) {
         v.player_ready = radio_player_init(true);
-        if (!v.player_ready) { v.message = PASSPORT_TR("音频启动失败，按确定重试", "音訊啟動失敗，按確定重試"); return; }
+        if (!v.player_ready) { v.message = PASSPORT_TR("Audio error · OK Retry", "Audio error · OK Retry"); return; }
         v.online = false;
     }
     if (!v.online) {
         v.online = true;
         radio_player_set_network(true);
     }
-    if (!radio_player_wait_idle(0)) { v.message = PASSPORT_TR("音频正在暂停，请稍后重试", "音訊正在暫停，請稍後重試"); return; }
+    if (!radio_player_wait_idle(0)) { v.message = PASSPORT_TR("Stopping, retry soon", "Stopping, retry soon"); return; }
     const bool resume_episode = !v.latest && v.bookmark.episode == ep.id &&
                                 v.bookmark.offset != kFinishedBookmark;
     const auto resume = EpisodeResume::from_bookmark(resume_episode ? v.bookmark.offset : 0, ep);
@@ -1061,7 +1061,7 @@ void play(Session &v) {
         Recent recent{v.programs.items[v.program].id, ep.id, v.page, ep.duration, {}};
         std::snprintf(recent.title, sizeof(recent.title), "%s", v.programs.items[v.program].title);
         save_recent(v, recent);
-    } else v.message = PASSPORT_TR("音频启动失败，按确定重试", "音訊啟動失敗，按確定重試");
+    } else v.message = PASSPORT_TR("Audio error · OK Retry", "Audio error · OK Retry");
 }
 
 bool resume_after_wifi(Session &v) {
@@ -1100,7 +1100,7 @@ void tick(lv_timer_t *t) {
         if (v.player_ready && radio_player_is_playing()) {
             radio_player_set_playing(false);
             if (v.started) save_progress(v, radio_player_episode());
-            v.message = PASSPORT_TR("定时已到，已暂停", "定時已到，已暫停");
+            v.message = PASSPORT_TR("Sleep timer paused", "Sleep timer paused");
             dirty = true;
         }
     }
@@ -1177,7 +1177,7 @@ lv_obj_t *soft_part(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t 
 
 void build_soft_menu() {
     menu_group = make_group(screen);
-    make_label(menu_group, PASSPORT_TR("随身听 · 喜马拉雅", "隨身聽 · 喜馬拉雅"), 14, 30, 158, 20, UI_TEXT_DIM);
+    make_label(menu_group, PASSPORT_TR("Walkman · Ximalaya", "Walkman · Ximalaya"), 14, 30, 158, 20, UI_TEXT_DIM);
     menu_count_label = make_label(menu_group, "", 172, 33, 54, 18, UI_TEXT_DIM,
                                   &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT);
     menu_hero = soft_part(menu_group, 12, 53, 216, 62, draw_soft_hero);
@@ -1244,7 +1244,7 @@ void build_ui() {
     if (ui_theme_is_soft()) {
         ui_soft_background(screen);
         ui_pixel_wifi_bars_create(screen, UI_STATUS_WIFI_X, 18, wifi_bars);
-        lv_obj_t *title = ui_pixel_label(screen, PASSPORT_TR("播客", "Podcast"), &buddy_font_16, UI_TEXT);
+        lv_obj_t *title = ui_pixel_label(screen, PASSPORT_TR("Podcast", "Podcast"), &buddy_font_16, UI_TEXT);
         lv_obj_set_pos(title, 42, 3);
         battery = ui_pixel_battery_create(screen, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
         build_soft_menu();
@@ -1261,7 +1261,7 @@ void build_ui() {
 
     lv_obj_t *top = ui_pixel_top_bar(screen);
     ui_pixel_wifi_bars_create(top, UI_STATUS_WIFI_X, 18, wifi_bars);
-    lv_obj_t *name = ui_pixel_label(top, PASSPORT_TR("播客", "Podcast"), &buddy_font_16, UI_TEXT);
+    lv_obj_t *name = ui_pixel_label(top, PASSPORT_TR("Podcast", "Podcast"), &buddy_font_16, UI_TEXT);
     lv_obj_align(name, LV_ALIGN_LEFT_MID, 42, 0);
     battery = ui_pixel_battery_create(top, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
 
@@ -1278,7 +1278,7 @@ void build_ui() {
 // 1. Home menu group
 void build_framed_menu() {
     menu_group = make_group(screen);
-    make_label(menu_group, PASSPORT_TR("随身听 · 喜马拉雅", "隨身聽 · 喜馬拉雅"), 12, 32, 160, 20, UI_TEXT_DIM);
+    make_label(menu_group, PASSPORT_TR("Walkman · Ximalaya", "Walkman · Ximalaya"), 12, 32, 160, 20, UI_TEXT_DIM);
     menu_count_label = make_label(menu_group, "", 174, 34, 54, 18, UI_TEXT_DIM,
                                   &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT);
     const bool studio = ui_theme_is_studio();
@@ -1501,7 +1501,7 @@ bool back() {
         if (request) request->cancel.store(true);
         if (v.view == View::Player && v.player_ready) {
             v.returning = true;
-            v.message = "正在停止播放";
+            v.message = "Stopping...";
         } else {
             v.autoplay = false;
             v.latest = false;
@@ -1602,9 +1602,9 @@ void on_key(uint8_t button, app_btn_event_t event, uint16_t) {
 
 extern const passport_app_t g_podcast_app = {
     .id = APP_ID_PODCAST,
-    .name = PASSPORT_TR("播客", "Podcast"),
+    .name = PASSPORT_TR("Podcast", "Podcast"),
     .en_name = "PODCAST",
-    .desc = PASSPORT_TR("热门发现与断点续播", "熱門推薦與斷點續播"),
+    .desc = PASSPORT_TR("Top shows & resume", "Top shows & resume"),
     .tag = "Wi-Fi",
     .theme_color = 0xC18DD9,
     .init = nullptr,

@@ -66,7 +66,7 @@ int main() {
         HotCollector hot{out, kMaxHot};
         const std::string s = run("hot_topics.json", hot);
         assert(out.entries == 10 && valid_utf8(s) && s.size() < kTextBytes);
-        assert(s.rfind("1. Google 发布 Omni 1.2 Flash，视频生成提至 15 秒（11 个信源，11-06 10:29）\n", 0) == 0);
+        assert(s.rfind("1. Google 发布 Omni 1.2 Flash，视频生成提至 15 秒 (11 sources, 11-06 10:29)\n", 0) == 0);
         assert(s.find("\n10. ") != std::string::npos);
     }
     {
@@ -81,7 +81,7 @@ int main() {
         const std::string s = run("items.json", news);
         assert(out.entries >= 6 && valid_utf8(s) && s.size() < kTextBytes);
         // 463-byte summary: clipped at a character boundary with an ellipsis.
-        assert(s.rfind("1. 美国家长起诉谷歌 Gemini 被指协助 13 岁女孩制定轻生计划（IT之家·人工智能，11-07 17:16）：美国北卡罗来纳州", 0) == 0);
+        assert(s.rfind("1. 美国家长起诉谷歌 Gemini 被指协助 13 岁女孩制定轻生计划 (IT之家·人工智能, 11-07 17:16): 美国北卡罗来纳州", 0) == 0);
         assert(s.find("…\n2. ") != std::string::npos);
     }
     {

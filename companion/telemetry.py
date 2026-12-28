@@ -266,8 +266,8 @@ class DeviceTelemetry:
             return []
         level = min(crossed)
         critical = level <= 10
-        title = "AI Passport 电量严重不足" if critical else "AI Passport 电量偏低"
-        msg = f"剩余 {battery}%，请尽快充电。" if critical else f"剩余 {battery}%，建议找时间充电。"
+        title = "AI Passport battery critically low" if critical else "AI Passport battery low"
+        msg = f"{battery}% remaining. Please charge soon." if critical else f"{battery}% remaining. Consider charging soon."
         self._push_event("low_battery", title, msg, level="critical" if critical else "warning")
         return [(title, msg)]
 
@@ -279,7 +279,7 @@ class DeviceTelemetry:
                 self._weak_since = now
             if not self._weak_alerted and now - self._weak_since >= WEAK_SUSTAIN_SEC:
                 self._weak_alerted = True
-                self._push_event("weak_signal", "Wi-Fi 信号较弱", f"设备信号 {rssi} dBm，语音与镜像可能卡顿。",
+                self._push_event("weak_signal", "Weak Wi-Fi signal", f"Device signal is {rssi} dBm. Voice and mirroring may stutter.",
                                  level="info")
         elif rssi >= WEAK_RSSI + 6:
             self._weak_since = None

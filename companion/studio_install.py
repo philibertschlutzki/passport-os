@@ -19,7 +19,7 @@ def unpack(archive, stage):
     total = 0
     with zipfile.ZipFile(archive) as bundle:
         if len(bundle.infolist()) > 20000:
-            raise ValueError("更新包文件过多")
+            raise ValueError("Update package contains too many files")
         for entry in bundle.infolist():
             parts = entry.filename.replace("\\", "/").rstrip("/").split("/")
             total += entry.file_size
@@ -27,7 +27,7 @@ def unpack(archive, stage):
                     or any(not s or s.endswith((" ", ".")) or ":" in s or PureWindowsPath(s).is_reserved()
                            for s in parts)
                     or stat.S_ISLNK(entry.external_attr >> 16) or total > 768 * 1024 * 1024):
-                raise ValueError("更新包包含异常路径或大小")
+                raise ValueError("Update package contains an invalid path or exceeds size limit")
             target = stage.joinpath(*parts)
             if entry.is_dir() or entry.filename.endswith("\\"):
                 target.mkdir(parents=True, exist_ok=True)
@@ -38,7 +38,7 @@ def unpack(archive, stage):
     root = stage / BUNDLE
     for name in (EXE, "_internal/ui/index.html", "_internal/" + HELPER):
         if not (root / name).is_file():
-            raise ValueError("更新包缺少必要文件")
+            raise ValueError("Update package is missing required files")
     return root
 
 
@@ -46,17 +46,17 @@ def prepare(expected, report, helper_dir):
     root = Path(sys.executable).resolve().parent
     if (not getattr(sys, "frozen", False) or sys.platform != "win32"
             or {p.name for p in root.iterdir()} != {EXE, "_internal"}):
-        raise ValueError("请在独立的 Studio 便携目录中更新，移出额外文件后重试。")
+        raise ValueError("Please update inside a standalone Studio portable folder after removing extra files.")
     result = releases.release_status(channel="studio", live=True)
     info = result.get("release")
     if (not result["ok"] or not info or (info["version"], info["sha256"]) != expected
             or not releases.is_newer(info["version"], STUDIO_VERSION)):
-        raise ValueError("无法核实已确认的版本，请重新检查更新。")
+        raise ValueError("Could not verify the confirmed version. Please check for updates again.")
     stage = Path(tempfile.mkdtemp(prefix=".studio-update-", dir=root.parent))
     helper = None
     try:
-        archive = releases.download_studio(info, stage, lambda n, t: report(f"正在下载客户端 {n * 100 // t}%"))
-        report("校验通过，正在解压并自检…")
+        archive = releases.download_studio(info, stage, lambda n, t: report(f"Downloading client {n * 100 // t}%"))
+        report("Verified. Extracting and running self-check…")
         new = unpack(archive, stage)
         archive.unlink()
         env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
@@ -73,7 +73,7 @@ def prepare(expected, report, helper_dir):
             if (stage / "waiting").exists():
                 return
             time.sleep(.1)
-        raise ValueError("更新助手未能启动，请稍后重试。")
+        raise ValueError("Update helper failed to start. Please try again later.")
     except Exception:
         if helper is not None and helper.poll() is None:
             helper.terminate()

@@ -172,7 +172,7 @@ def _compute_lan_adapters() -> list[dict[str, Any]]:
             seen_ips.add(primary_ip)
             net = ipaddress.IPv4Interface(f"{primary_ip}/24").network
             results.append({
-                "name": "主网卡",
+                "name": "Primary adapter",
                 "ip": primary_ip,
                 "broadcast": str(net.broadcast_address),
                 "priority": 0,
@@ -188,7 +188,7 @@ def _compute_lan_adapters() -> list[dict[str, Any]]:
                     seen_ips.add(ip_str)
                     net = ipaddress.IPv4Interface(f"{ip_str}/24").network
                     results.append({
-                        "name": "本机网卡",
+                        "name": "Local adapter",
                         "ip": ip_str,
                         "broadcast": str(net.broadcast_address),
                         "priority": 2,
@@ -306,17 +306,17 @@ def probe_muse_connect(
             while b"\r\n\r\n" not in buf:
                 chunk = sock.recv(1024)
                 if not chunk:
-                    return False, 0.0, "代理在 CONNECT 阶段断开连接"
+                    return False, 0.0, "Proxy closed the connection during CONNECT"
                 buf += chunk
                 if len(buf) > 8192:
-                    return False, 0.0, "代理响应头过长"
+                    return False, 0.0, "Proxy response header too large"
             status_line = buf.split(b"\r\n", 1)[0].decode("latin-1", errors="replace")
             parts = status_line.split()
             code = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 0
             if code == 407:
-                return False, 0.0, "代理返回 407 需要认证（设备端固件不支持带密码代理）"
+                return False, 0.0, "Proxy returned 407 Authentication Required (device firmware does not support authenticated proxies)"
             if code != 200:
-                return False, 0.0, f"代理 CONNECT 返回 {status_line}"
+                return False, 0.0, f"Proxy CONNECT returned {status_line}"
         else:
             sock = socket.create_connection((target_host, target_port), timeout=timeout)
 
@@ -324,7 +324,7 @@ def probe_muse_connect(
         with ctx.wrap_socket(sock, server_hostname=target_host) as ssock:
             _ = ssock.version()
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        return True, ms, "TLS 握手正常"
+        return True, ms, "TLS handshake OK"
     except Exception as exc:
         return False, 0.0, str(exc)
     finally:
@@ -351,50 +351,50 @@ def diagnose_muse_link(
     steps: list[dict[str, Any]] = []
     # Step 1: physical LAN adapter
     steps.append({
-        "title": "1. 物理网卡识别",
+        "title": "1. Physical adapter",
         "ok": bool(lan_ip),
-        "detail": f"{lan_ip} ({matched['name']})" if matched else (lan_ip or "未发现有效局域网网卡"),
+        "detail": f"{lan_ip} ({matched['name']})" if matched else (lan_ip or "No valid LAN adapter found"),
     })
     # Step 2: virtual adapters filtered
     steps.append({
-        "title": "2. 虚拟网卡过滤",
+        "title": "2. Virtual adapter filter",
         "ok": True,
-        "detail": f"已跳过 WSL/VPN，保留 {len(adapters)} 个物理网口",
+        "detail": f"Skipped WSL/VPN; kept {len(adapters)} physical adapter(s)",
     })
 
     # Step 3: Upstream proxy port + Allow LAN
     if upstream_port > 0:
         local_ok, _, local_err = probe_tcp("127.0.0.1", upstream_port, timeout=0.5)
         lan_ok, lan_ms, lan_err = (
-            probe_tcp(lan_ip, upstream_port, timeout=0.5) if lan_ip else (False, 0.0, "无 LAN IP")
+            probe_tcp(lan_ip, upstream_port, timeout=0.5) if lan_ip else (False, 0.0, "No LAN IP")
         )
         if use_monitor:
             step3_ok = local_ok
             if local_ok and lan_ok:
-                step3_detail = f"上游 127.0.0.1:{upstream_port} 与局域网 {lan_ip}:{upstream_port} 均正常 ({lan_ms} ms)"
+                step3_detail = f"Upstream 127.0.0.1:{upstream_port} and LAN {lan_ip}:{upstream_port} OK ({lan_ms} ms)"
             elif local_ok:
-                step3_detail = f"本机上游 127.0.0.1:{upstream_port} 正常（经伴侣中转，无需代理软件开启 Allow LAN）"
+                step3_detail = f"Local upstream 127.0.0.1:{upstream_port} OK (relayed via Studio; Allow LAN not required)"
             else:
-                step3_detail = f"上游端口 {upstream_port} 未监听 ({local_err or lan_err})"
+                step3_detail = f"Upstream port {upstream_port} not listening ({local_err or lan_err})"
         else:
             step3_ok = local_ok and lan_ok
             if local_ok and not lan_ok:
-                step3_detail = f"仅监听 127.0.0.1:{upstream_port}，请在代理软件开启 Allow LAN 或启用伴侣中转"
+                step3_detail = f"Listening on 127.0.0.1:{upstream_port} only. Enable Allow LAN in your proxy app or enable Studio relay"
             elif step3_ok:
-                step3_detail = f"Allow LAN {lan_ip}:{upstream_port} 正常 ({lan_ms} ms)"
+                step3_detail = f"Allow LAN {lan_ip}:{upstream_port} OK ({lan_ms} ms)"
             else:
-                step3_detail = f"端口 {upstream_port} 未监听 ({local_err or lan_err})"
+                step3_detail = f"Port {upstream_port} not listening ({local_err or lan_err})"
     else:
         step3_ok = True
-        step3_detail = "直连模式（不使用上游代理）"
-    steps.append({"title": "3. 代理端口检测", "ok": step3_ok, "detail": step3_detail})
+        step3_detail = "Direct mode (no upstream proxy)"
+    steps.append({"title": "3. Proxy port check", "ok": step3_ok, "detail": step3_detail})
 
     # Step 4: Local monitor port reachable
     mon_ok, _, mon_err = probe_tcp("127.0.0.1", monitor_port, timeout=0.4) if monitor_port > 0 else (True, 0.0, "")
     steps.append({
-        "title": "4. 伴侣中转口",
+        "title": "4. Studio relay port",
         "ok": mon_ok,
-        "detail": f"0.0.0.0:{monitor_port} 就绪（请确保防火墙放行）" if mon_ok else f"端口 {monitor_port} 未监听: {mon_err}",
+        "detail": f"0.0.0.0:{monitor_port} ready (make sure firewall allows it)" if mon_ok else f"Port {monitor_port} not listening: {mon_err}",
     })
 
     # Step 5: Real CONNECT + TLS to hatch.metaaivm.com
@@ -403,7 +403,7 @@ def diagnose_muse_link(
         upstream_port if upstream_port > 0 else 0,
     )
     steps.append({
-        "title": "5. 云端 CONNECT",
+        "title": "5. Cloud CONNECT",
         "ok": cloud_ok,
         "detail": f"{MUSE_CLOUD_HOST} ({cloud_ms} ms)" if cloud_ok else cloud_detail,
     })
@@ -425,13 +425,13 @@ def diagnose_muse_link(
 def _explain_proxy_error(err: str) -> str:
     low = err.lower()
     if "407" in low:
-        return "代理要求账号密码，Passport 固件仅支持无认证局域网代理。"
+        return "Proxy requires authentication. Passport firmware only supports unauthenticated LAN proxies."
     if "refused" in low or "10061" in low:
-        return "目标代理端口未开启或代理软件未启动。"
+        return "Target proxy port is closed or the proxy app is not running."
     if "timed out" in low or "timeout" in low:
-        return "连接超时，请检查代理节点出口与路由器 AP 隔离设置。"
+        return "Connection timed out. Check your proxy node and router AP isolation settings."
     if "502" in low or "503" in low:
-        return "上游代理节点无法到达 Muse 云端，请切换代理节点重试。"
+        return "Upstream proxy node could not reach Muse Cloud. Try switching proxy nodes."
     return err
 
 
@@ -564,7 +564,7 @@ class MuseProxyMonitor:
         self._bytes_tx = 0
         self._bytes_rx = 0
         self._last_host = ""
-        self._last_status = "待机"
+        self._last_status = "Standby"
         self._last_error = ""
         self._last_error_hint = ""
         self._events: deque[dict[str, Any]] = deque(maxlen=15)

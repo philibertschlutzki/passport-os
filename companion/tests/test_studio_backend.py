@@ -471,7 +471,7 @@ class VoiceAndHttpTests(unittest.TestCase):
             self.assertNotIn("`", markup)
             for forbidden in ("方案 B", "方案B", "PT37", "PT35", "heap_ok=1", "像素猫", "极简人像", "宇航员", "panXSlider", "panYSlider"):
                 self.assertNotIn(forbidden, html)
-            self.assertEqual(backend.push_avatar({}), {"ok": False, "error": "请先上传一张照片"})
+            self.assertEqual(backend.push_avatar({}), {"ok": False, "error": "Please upload a photo first"})
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/logo.svg", timeout=2.0) as resp:
                 self.assertEqual(resp.status, 200)

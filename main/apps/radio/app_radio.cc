@@ -83,7 +83,7 @@ bool listening() { return radio_player_is_playing() || s_play_pending.load(); }
 void play_now() {
     if (s_catalog_running.load()) {
         s_play_pending.store(true);
-        radio_ui_set_playback(RadioPlaybackState::Connecting, PASSPORT_TR("正在准备播放", "正在準備播放"));
+        radio_ui_set_playback(RadioPlaybackState::Connecting, PASSPORT_TR("Preparing...", "Preparing..."));
     } else {
         radio_player_set_playing(true);
     }
@@ -176,7 +176,7 @@ void catalog_worker(void *arg) {
     radio_player_set_playing(false);
     // Not "paused": playback resumes by itself once the catalog is installed.
     if (s_play_pending.load())
-        radio_ui_set_playback(RadioPlaybackState::Connecting, PASSPORT_TR("正在查找本地电台", "正在搜尋本地電台"));
+        radio_ui_set_playback(RadioPlaybackState::Connecting, PASSPORT_TR("Finding local radio", "Finding local radio"));
     if (!radio_player_wait_idle(2000) || catalog_cancelled()) {
         // A timed-out decoder/TLS worker still owns its memory. Do not overlap
         // it with another HTTP connection, and leave normal playback retryable.
@@ -243,7 +243,7 @@ void catalog_worker(void *arg) {
     if (not_found) s_play_pending.store(false);
     delete voice;
     std::free(stations);
-    if (not_found) radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("没有找到匹配的电台", "沒有找到符合的電台"));
+    if (not_found) radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("No station found", "No station found"));
     if (alive && s_library.visible()) {
         s_library.cursor = std::min(s_library.cursor, std::max<std::size_t>(s_library.count(), 1) - 1);
         show_library();
@@ -257,7 +257,7 @@ void catalog_worker(void *arg) {
 void start_catalog() {
 #ifdef PASSPORT_RADIO_HLS_TEST
     // Keep the known test matrix visible; city discovery would replace it.
-    radio_ui_set_location(PASSPORT_TR("全球电台测试", "全球電台測試"));
+    radio_ui_set_location(PASSPORT_TR("Global Radio Test", "Global Radio Test"));
     radio_player_set_playing(true);
     return;
 #endif
@@ -318,7 +318,7 @@ void library_key(uint8_t btn, app_btn_event_t event) {
                     s_library.screen = Screen::Player;
                     return;
                 }
-                s_library.notice = PASSPORT_TR("暂时无法开启，请检查网络", "暫時無法開啟，請檢查網路");
+                s_library.notice = PASSPORT_TR("Cannot start, check Wi-Fi", "Cannot start, check Wi-Fi");
                 break;
             default: break;
         }
@@ -346,7 +346,7 @@ void on_wifi_event(WifiEvent event, const std::string &data) {
     if (event == WifiEvent::Connected) {
         ESP_LOGI(TAG, "Wi-Fi connected: %s", data.c_str());
         s_wifi_connected.store(true);
-        radio_ui_set_network(true, (PASSPORT_TR("已连接: ", "已連線: ") + data).c_str());
+        radio_ui_set_network(true, (PASSPORT_TR("Connected: ", "Connected: ") + data).c_str());
         if (!s_player_ready.load()) return;
         radio_player_set_network(true);
 
@@ -354,7 +354,7 @@ void on_wifi_event(WifiEvent event, const std::string &data) {
     } else if (event == WifiEvent::Disconnected) {
         ESP_LOGI(TAG, "Wi-Fi disconnected: %s", data.c_str());
         s_wifi_connected.store(false);
-        radio_ui_set_network(false, PASSPORT_TR("Wi-Fi已断开", "Wi-Fi 已斷線"));
+        radio_ui_set_network(false, PASSPORT_TR("Wi-Fi disconnected", "Wi-Fi disconnected"));
         if (s_player_ready.load()) radio_player_set_network(false);
     }
 }
@@ -394,7 +394,7 @@ void radio_app_start(void) {
     radio_ui_set_volume(radio_player_volume());
     if (!s_catalog_commit || s_catalog_running.load()) {
         s_ui_alive.store(true);
-        radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("目录仍在退出，请稍后重试", "目錄仍在結束，請稍後重試"));
+        radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("Catalog busy, retry", "Catalog busy, retry"));
         return;
     }
 
@@ -406,7 +406,7 @@ void radio_app_start(void) {
             s_radio_active.store(false);
             s_ui_alive.store(true);
             radio_ui_set_playback(RadioPlaybackState::Error,
-                                  PASSPORT_TR("上次音频仍在退出，请稍后重试", "上次音訊仍在結束，請稍後重試"));
+                                  PASSPORT_TR("Audio busy, retry", "Audio busy, retry"));
             ESP_LOGE(TAG, "Previous player worker is still alive; refusing a second owner");
             return;
         }
@@ -417,7 +417,7 @@ void radio_app_start(void) {
         s_player_ready.store(false);
         s_radio_active.store(false);
         s_ui_alive.store(true);
-        radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("内存不足，音频启动失败", "記憶體不足，音訊啟動失敗"));
+        radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("Low memory, failed", "Low memory, failed"));
         return;
     }
     s_player_ready.store(true);
@@ -434,13 +434,13 @@ void radio_app_start(void) {
     if (!WifiManager::GetInstance().IsConnected()) {
         ESP_LOGI(TAG, "Wi-Fi not connected yet, checking station...");
         if (!SsidManager::GetInstance().GetSsidList().empty()) {
-            radio_ui_set_network(false, PASSPORT_TR("正在连接网络...", "正在連線網路..."));
+            radio_ui_set_network(false, PASSPORT_TR("Connecting Wi-Fi...", "Connecting Wi-Fi..."));
             WifiManager::GetInstance().StartStation();
         } else {
-            radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("请在手机设置中配网", "請在手機設定中配網"));
+            radio_ui_set_playback(RadioPlaybackState::Error, PASSPORT_TR("Set up Wi-Fi on phone", "Set up Wi-Fi on phone"));
         }
     } else {
-        radio_ui_set_network(true, PASSPORT_TR("Wi-Fi已连接", "Wi-Fi 已連線"));
+        radio_ui_set_network(true, PASSPORT_TR("Wi-Fi connected", "Wi-Fi connected"));
         radio_player_set_network(true);
         start_catalog();
     }
@@ -586,10 +586,10 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_radio_app = {
     .id = APP_ID_RADIO,
-    .name = PASSPORT_TR("城市收音机", "城市收音機"),
+    .name = PASSPORT_TR("City Radio", "City Radio"),
     .en_name = "RADIO",
-    .desc = PASSPORT_TR("收听城市网络电台\n上下换台，确定选台", "收聽城市網路電台\n上下換台，確定選台"),
-    .tag = PASSPORT_TR("直连", "直連"),
+    .desc = PASSPORT_TR("Local internet radio\nUP/DN tune, OK list", "Local internet radio\nUP/DN tune, OK list"),
+    .tag = PASSPORT_TR("Direct", "Direct"),
     .theme_color = 0xFFB74D,
     .init = radio_app_init,
     .start = radio_app_start,

@@ -167,7 +167,7 @@ int main() {
     // Three silent failures move on, twice at most, and never replace the saved station.
     run(std::vector<Step>(9, fail));
     assert((stations() == std::vector<std::size_t>{0, 0, 0, 1, 1, 1, 2, 2, 2, 2}));
-    assert(saved_name.empty() && shown_station == 2 && shown_text == "网络无法访问电台，重试中");
+    assert(saved_name.empty() && shown_station == 2 && shown_text == "No radio access, retry");
     // A station picked while the skip notice shows is honoured, and remembered.
     picked = false;
     run({fail, fail, fail, longer}, [&] {
@@ -196,7 +196,7 @@ int main() {
         if (now_ms == 10000) radio_player_set_network(false);
         if (now_ms == 12000) { offline_text = shown_text; assert(shown_state == State::Stopped); radio_player_set_network(true); }
     });
-    assert(offline_text == "等待网络" && attempts[1].gap >= 2000 && !attempts[1].station);
+    assert(offline_text == "Waiting for Wi-Fi" && attempts[1].gap >= 2000 && !attempts[1].station);
 
     // An episode that ended stays finished without network: the app saves its last
     // byte as a place to resume from otherwise.

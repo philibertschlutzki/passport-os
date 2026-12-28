@@ -50,7 +50,7 @@ int main(){
     assert(lists::tool_count()==3);
     lists_enabled=false;
     assert(lists::tool_count()==0&&lists::tool_schema(0)==nullptr);
-    assert(invoke("self.list.read","{}").find("设置中关闭")!=std::string::npos);
+    assert(invoke("self.list.read","{}").find("disabled in Settings")!=std::string::npos);
     lists_enabled=true;
     assert(lists::tool_count()==3);
     // Corrupt storage is reported instead of treated as a free slot.

@@ -212,7 +212,7 @@ void enter_standby(bool interrupted) {
     s_connect_pending = false;
     // 归还 websocket 客户端；下次连接本来也要重建它。
     if (proto().HasClient()) proto().Stop();
-    s_retry_reason = interrupted ? PASSPORT_TR("连接中断 · 确定重连", "連線中斷 · 確定重連") : PASSPORT_TR("待命 · 确定说话", "待命 · 確定說話");
+    s_retry_reason = interrupted ? PASSPORT_TR("Disconnected · OK retry", "Disconnected · OK retry") : PASSPORT_TR("Ready · OK to speak", "Ready · OK to speak");
     xiaozhi::ui_set_state(interrupted ? State::Disconnected : State::Idle);
     xiaozhi::ui_set_status_text(s_retry_reason);
     ESP_LOGI(TAG, "Session closed; standby until the user asks (interrupted=%d free=%u largest=%u)",
@@ -259,7 +259,7 @@ void on_state_changed(State st) {
                 s_audio_recovery_required = true;
                 s_conversation_active = false;
                 proto().Stop();
-                s_retry_reason = PASSPORT_TR("音频启动失败，自动重试", "音訊啟動失敗，自動重試");
+                s_retry_reason = PASSPORT_TR("Audio failed, retrying", "Audio failed, retrying");
                 schedule_reconnect(kReconnectDelayMs);
             }
         }
@@ -376,7 +376,7 @@ void do_connect() {
 
     if (!WifiManager::GetInstance().IsConnected()) {
         xiaozhi::ui_set_state(State::Disconnected);
-        xiaozhi::ui_set_status_text(PASSPORT_TR("网络断开", "網路斷線"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Network lost", "Network lost"));
         s_next_connect_attempt_ms = now_ms() + kWifiRetryMs;
         return;
     }
@@ -407,14 +407,14 @@ void do_connect() {
     //    它才会返回 websocket{url,token,version}，或者在设备未绑定时返回
     //    activation{code,message} 要求用户先绑定。
     if (cfg_stale) {
-        xiaozhi::ui_set_status_text(PASSPORT_TR("正在准备连接", "正在準備連線"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Preparing...", "Preparing..."));
         s_cfg_carried = false;
         xiaozhi::OtaOutcome ota;
         if (!fetch_ota_config(&ota)) {
             ESP_LOGW(TAG, "OTA config unavailable: %s (free=%u largest=%u)", ota.detail.c_str(),
                      (unsigned)esp_get_free_heap_size(),
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-            s_retry_reason = PASSPORT_TR("无法连接服务器", "無法連線伺服器");
+            s_retry_reason = PASSPORT_TR("Server unreachable", "Server unreachable");
             xiaozhi::ui_set_status_text(s_retry_reason);
             schedule_reconnect(kReconnectDelayMs);
             return;
@@ -427,17 +427,17 @@ void do_connect() {
                 ESP_LOGW(TAG, "Activation required, code=%s", s_activation_code.c_str());
                 // 验证码必须在消息区完整可见(状态胶囊太窄会截断),并给出
                 // 普通用户的真实绑定路径——MAC 直绑是开发者后门,用户没有。
-                xiaozhi::ui_set_status_text(PASSPORT_TR("待激活 ", "待啟用 ") + s_activation_code);
+                xiaozhi::ui_set_status_text(PASSPORT_TR("Bind ", "Bind ") + s_activation_code);
                 xiaozhi::ui_set_ai_text(
-                    PASSPORT_TR("设备尚未绑定。手机打开 xiaozhi.me，登录后「添加设备」，", "裝置尚未綁定。手機開啟 xiaozhi.me，登入後「新增裝置」，")
-                    PASSPORT_TR("输入验证码 ", "輸入驗證碼 ") + s_activation_code +
-                    PASSPORT_TR("。绑定后约 30 秒内自动连接。", "。綁定後約 30 秒內自動連線。"));
-                xiaozhi::ui_set_hint(PASSPORT_TR("绑定后将自动连接", "綁定後將自動連線"));
+                    PASSPORT_TR("Not bound. Open xiaozhi.me, add device, ", "Not bound. Open xiaozhi.me, add device, ")
+                    PASSPORT_TR("enter code ", "enter code ") + s_activation_code +
+                    PASSPORT_TR(". Auto-connects in ~30s.", ". Auto-connects in ~30s."));
+                xiaozhi::ui_set_hint(PASSPORT_TR("Auto-connects once bound", "Auto-connects once bound"));
             } else {
                 ESP_LOGW(TAG, "Activation required (no code returned)");
-                xiaozhi::ui_set_status_text(PASSPORT_TR("等待绑定设备", "等待綁定裝置"));
+                xiaozhi::ui_set_status_text(PASSPORT_TR("Waiting to bind", "Waiting to bind"));
                 xiaozhi::ui_set_ai_text(ota.activation_message.empty()
-                                            ? PASSPORT_TR("设备尚未激活，请打开 xiaozhi.me 添加本设备。", "裝置尚未啟用，請開啟 xiaozhi.me 新增此裝置。")
+                                            ? PASSPORT_TR("Not bound. Add this device on xiaozhi.me.", "Not bound. Add this device on xiaozhi.me.")
                                             : ota.activation_message);
             }
             s_next_connect_attempt_ms = now_ms() + kActivationRepollMs;
@@ -488,7 +488,7 @@ void do_connect() {
     if (!s_audio_ready) {
         if (xiaozhi::AudioService::GetInstance().Init() != ESP_OK) {
             ESP_LOGE(TAG, "Audio init failed; Xiaozhi stays unusable");
-            s_retry_reason = PASSPORT_TR("音频启动失败，自动重试", "音訊啟動失敗，自動重試");
+            s_retry_reason = PASSPORT_TR("Audio failed, retrying", "Audio failed, retrying");
             xiaozhi::ui_set_status_text(s_retry_reason);
             schedule_reconnect(kReconnectDelayMs);
             return;
@@ -496,14 +496,14 @@ void do_connect() {
         s_audio_ready = true;
     }
 
-    xiaozhi::ui_set_status_text(PASSPORT_TR("正在连接小智", "正在連線小智"));
+    xiaozhi::ui_set_status_text(PASSPORT_TR("Connecting...", "Connecting..."));
     s_reconnect_at_ms = 0;          // this attempt supersedes any pending backoff
     s_next_connect_attempt_ms = 0;
     if (!proto().Start(url, token, version)) {
         ESP_LOGW(TAG, "WebSocket client start failed (free=%u largest=%u)",
                  (unsigned)esp_get_free_heap_size(),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-        s_retry_reason = PASSPORT_TR("无法连接服务器", "無法連線伺服器");
+        s_retry_reason = PASSPORT_TR("Server unreachable", "Server unreachable");
         xiaozhi::ui_set_status_text(s_retry_reason);
         s_connect_failures++;
         schedule_reconnect(kReconnectDelayMs);
@@ -520,7 +520,7 @@ void do_start_listen(xiaozhi_listen_mode_t mode = XZ_LISTEN_CONTINUOUS) {
         return;
     }
     if (!s_session_ready || !proto().HandshakeDone()) {
-        xiaozhi::ui_set_status_text(PASSPORT_TR("连接准备中，请稍候", "連線準備中，請稍候"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Preparing, wait...", "Preparing, wait..."));
         return;
     }
     // 用协议层的实时状态判断，而不是本任务缓存的 s_cur_state（后者可能滞后一个循环）
@@ -534,7 +534,7 @@ void do_start_listen(xiaozhi_listen_mode_t mode = XZ_LISTEN_CONTINUOUS) {
     set_wifi_active_turn(true);
     if (!proto().TriggerStartListen()) {
         set_wifi_active_turn(false);
-        xiaozhi::ui_set_status_text(PASSPORT_TR("发送失败，请重试", "傳送失敗，請重試"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Send failed, retry", "Send failed, retry"));
         return;
     }
     s_conversation_active = mode == XZ_LISTEN_CONTINUOUS;
@@ -549,7 +549,7 @@ void do_start_listen(xiaozhi_listen_mode_t mode = XZ_LISTEN_CONTINUOUS) {
         s_audio_recovery_required = true;
         proto().TriggerAbort();
         proto().Stop();
-        s_retry_reason = PASSPORT_TR("麦克风启动失败，自动重试", "麥克風啟動失敗，自動重試");
+        s_retry_reason = PASSPORT_TR("Mic failed, retrying", "Mic failed, retrying");
         xiaozhi::ui_set_status_text(s_retry_reason);
         schedule_reconnect(kReconnectDelayMs);
     }
@@ -672,7 +672,7 @@ void handle_proto_event(const Event &ev) {
         s_connect_pending = true;
         s_connect_started_ms = now_ms();
         ESP_LOGI(TAG, "Socket connected, waiting for server hello...");
-        xiaozhi::ui_set_status_text(PASSPORT_TR("正在建立连接", "正在建立連線"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Connecting...", "Connecting..."));
         break;
 
     case EvType::HelloOk: {
@@ -688,7 +688,7 @@ void handle_proto_event(const Event &ev) {
             ESP_LOGE(TAG, "Server hello succeeded but post-hello audio reservation failed");
             s_session_ready = false;
             s_audio_recovery_required = true;
-            s_retry_reason = PASSPORT_TR("音频内存不足，自动重试", "音訊記憶體不足，自動重試");
+            s_retry_reason = PASSPORT_TR("Low audio mem, retry", "Low audio mem, retry");
             s_conversation_active = false;
             proto().Stop();
             schedule_reconnect(kReconnectDelayMs);
@@ -698,7 +698,7 @@ void handle_proto_event(const Event &ev) {
         s_session_ready = true;
         s_reconnect_delay_ms = kReconnectDelayMs;
         s_retry_reason.clear();
-        xiaozhi::ui_set_status_text(PASSPORT_TR("准备就绪", "準備就緒"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Ready", "Ready"));
         const auto mode = s_listen_after_connect.exchange(XZ_LISTEN_NONE);
         if (mode != XZ_LISTEN_NONE && !s_conversation_end_requested &&
             now_ms() - s_listen_requested_ms <= kListenRequestMaxAgeMs) do_start_listen(mode);
@@ -748,7 +748,7 @@ void handle_proto_event(const Event &ev) {
         }
         // Failure while connecting (app entry or user request): retry with backoff.
         if (error || was_connecting) s_connect_failures++;
-        s_retry_reason = error ? PASSPORT_TR("无法连接服务器", "無法連線伺服器") : PASSPORT_TR("网络断开", "網路斷線");
+        s_retry_reason = error ? PASSPORT_TR("Server unreachable", "Server unreachable") : PASSPORT_TR("Network lost", "Network lost");
         xiaozhi::ui_set_status_text(s_retry_reason);
         schedule_reconnect(kReconnectDelayMs);
         break;
@@ -864,7 +864,7 @@ void tick() {
         s_connect_pending = false;
         s_connect_failures++;
         proto().Stop();
-        s_retry_reason = PASSPORT_TR("服务器无响应", "伺服器無回應");
+        s_retry_reason = PASSPORT_TR("Server timeout", "Server timeout");
         xiaozhi::ui_set_status_text(s_retry_reason);
         schedule_reconnect(kReconnectDelayMs);
     }
@@ -874,7 +874,7 @@ void tick() {
         ESP_LOGI(TAG, "Listening timed out; stopping microphone");
         s_listening_since_ms = 0;
         do_stop_listen();
-        xiaozhi::ui_set_ai_text(PASSPORT_TR("聆听超时，已停止录音。", "聆聽逾時，已停止錄音。"));
+        xiaozhi::ui_set_ai_text(PASSPORT_TR("Listen timeout.", "Listen timeout."));
     }
 
     // 3. 思考态无响应 → 主动 abort，避免 UI 永久卡在"思考中"按 OK 没反应
@@ -884,7 +884,7 @@ void tick() {
         s_thinking_since_ms = 0;
         s_conversation_active = false;
         abort_protocol_or_reconnect();
-        xiaozhi::ui_set_ai_text(PASSPORT_TR("超时未收到回复，请再说一次。", "逾時未收到回覆，請再說一次。"));
+        xiaozhi::ui_set_ai_text(PASSPORT_TR("Reply timeout. Try again.", "Reply timeout. Try again."));
     }
 
     // Continuous stories/music may last arbitrarily long. Only lack of both
@@ -1034,8 +1034,8 @@ void xiaozhi_app_start(void) {
         s_start_failed = true;
         xiaozhi::ui_init();
         xiaozhi::ui_show();
-        xiaozhi::ui_set_status_text(PASSPORT_TR("启动失败，请重试", "啟動失敗，請重試"));
-        xiaozhi::ui_set_ai_text(PASSPORT_TR("内存暂时不足。确定重试，或长按确定返回。", "記憶體暫時不足。確定重試，或長按確定返回。"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Start failed, retry", "Start failed, retry"));
+        xiaozhi::ui_set_ai_text(PASSPORT_TR("Low memory. OK retry, hold OK back.", "Low memory. OK retry, hold OK back."));
         return;
     }
 
@@ -1076,8 +1076,8 @@ void xiaozhi_app_start(void) {
         s_start_failed = true;
         xiaozhi::ui_init();
         xiaozhi::ui_show();
-        xiaozhi::ui_set_status_text(PASSPORT_TR("启动失败，请重试", "啟動失敗，請重試"));
-        xiaozhi::ui_set_ai_text(PASSPORT_TR("内存暂时不足。确定重试，或长按确定返回。", "記憶體暫時不足。確定重試，或長按確定返回。"));
+        xiaozhi::ui_set_status_text(PASSPORT_TR("Start failed, retry", "Start failed, retry"));
+        xiaozhi::ui_set_ai_text(PASSPORT_TR("Low memory. OK retry, hold OK back.", "Low memory. OK retry, hold OK back."));
         return;
     }
 }
@@ -1168,10 +1168,10 @@ void xiaozhi_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_xiaozhi_app = {
     .id = APP_ID_XIAOZHI,
-    .name = "小智 AI",
+    .name = "Xiaozhi AI",
     .en_name = "XIAOZHI",
-    .desc = PASSPORT_TR("与小智连续语音对话\n联网使用，自动断句", "與小智連續語音對話\n連網使用，自動斷句"),
-    .tag = PASSPORT_TR("直连", "直連"),
+    .desc = PASSPORT_TR("Voice chat with AI\nOnline, auto-VAD", "Voice chat with AI\nOnline, auto-VAD"),
+    .tag = PASSPORT_TR("Direct", "Direct"),
     .theme_color = 0x38BDF8,
     .init = xiaozhi_app_init,
     .start = xiaozhi_app_start,

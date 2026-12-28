@@ -131,11 +131,11 @@ bool text_field(const cJSON *args,const char *key,bool required,char *out,size_t
     const bool city=!std::strcmp(key,"city"),list=!std::strcmp(key,"name"),station=!std::strcmp(key,"station");
     if (!value && !required) return true;
     if (!cJSON_IsString(value) || !value->valuestring[0]) {
-        *error=city?PASSPORT_TR("请说出要播放的城市或省份", "請說出要播放的城市或省份"):list?PASSPORT_TR("请说出要播放的歌单名称", "請說出要播放的歌單名稱"):station?PASSPORT_TR("电台名称必须是文字", "電台名稱必須是文字"):PASSPORT_TR("请说出要播放的歌名或歌手", "請說出要播放的歌名或歌手");
+        *error=city?PASSPORT_TR("Please specify a city or province", "Please specify a city or province"):list?PASSPORT_TR("Please specify a playlist name", "Please specify a playlist name"):station?PASSPORT_TR("Station name must be text", "Station name must be text"):PASSPORT_TR("Please specify a song or artist", "Please specify a song or artist");
         return false;
     }
     if (std::strlen(value->valuestring)>=capacity) {
-        *error=city?PASSPORT_TR("城市名称太长", "城市名稱太長"):list?PASSPORT_TR("歌单名称太长", "歌單名稱太長"):station?PASSPORT_TR("电台名称太长", "電台名稱太長"):PASSPORT_TR("歌名或歌手太长", "歌名或歌手太長");
+        *error=city?PASSPORT_TR("City name is too long", "City name is too long"):list?PASSPORT_TR("Playlist name is too long", "Playlist name is too long"):station?PASSPORT_TR("Station name is too long", "Station name is too long"):PASSPORT_TR("Song or artist name is too long", "Song or artist name is too long");
         return false;
     }
     std::strcpy(out,value->valuestring);
@@ -148,13 +148,13 @@ std::string search(const cJSON *args) {
     const char *error=nullptr;
     if (!text_field(args,"query",true,query,sizeof(query),&error)) return fail(error);
     std::unique_ptr<netease::Song[]> songs(new (std::nothrow) netease::Song[netease::kVoiceSearchResults]);
-    if (!songs) return fail(PASSPORT_TR("设备内存暂时不足，可直接用 self.music.play 的 source=search 播放", "裝置記憶體暫時不足，可直接用 self.music.play 的 source=search 播放"));
+    if (!songs) return fail(PASSPORT_TR("Low memory; try self.music.play with source=search directly", "Low memory; try self.music.play with source=search directly"));
     size_t count=0;
     switch (netease::voice_search(query,songs.get(),&count,8000)) {
         case netease::Result::Ok:case netease::Result::Api:break;  // Api: nothing matched
-        case netease::Result::NoMemory:return fail(PASSPORT_TR("设备内存暂时不足，可直接用 self.music.play 的 source=search 播放", "裝置記憶體暫時不足，可直接用 self.music.play 的 source=search 播放"));
-        case netease::Result::Cancelled:return fail(PASSPORT_TR("搜索超时，可直接用 self.music.play 的 source=search 播放", "搜尋逾時，可直接用 self.music.play 的 source=search 播放"));
-        default:return fail(PASSPORT_TR("网络错误，搜索失败，请稍后再试", "網路錯誤，搜尋失敗，請稍後再試"));
+        case netease::Result::NoMemory:return fail(PASSPORT_TR("Low memory; try self.music.play with source=search directly", "Low memory; try self.music.play with source=search directly"));
+        case netease::Result::Cancelled:return fail(PASSPORT_TR("Search timed out; try self.music.play with source=search directly", "Search timed out; try self.music.play with source=search directly"));
+        default:return fail(PASSPORT_TR("Network error; search failed, please try again", "Network error; search failed, please try again"));
     }
     Json value(cJSON_CreateObject(),cJSON_Delete);
     cJSON_AddStringToObject(value.get(),"query",query);
@@ -169,9 +169,9 @@ std::string search(const cJSON *args) {
     return reply(value.get(),false);
 }
 std::string shelf_query(const cJSON *args) {
-    if (!allowed_fields(args, {})) return fail(PASSPORT_TR("书架查询不接受额外参数", "書架查詢不接受額外參數"));
+    if (!allowed_fields(args, {})) return fail(PASSPORT_TR("Shelf query takes no extra parameters", "Shelf query takes no extra parameters"));
     std::unique_ptr<audiobook::ShelfItem[]> items(new (std::nothrow) audiobook::ShelfItem[audiobook::kShelfCapacity]);
-    if (!items) return fail(PASSPORT_TR("设备内存暂时不足，请稍后再试", "裝置記憶體暫時不足，請稍後再試"));
+    if (!items) return fail(PASSPORT_TR("Low memory, please try again later", "Low memory, please try again later"));
     const size_t count = audiobook::read_shelf_summary(items.get(), audiobook::kShelfCapacity);
     Json value(cJSON_CreateObject(), cJSON_Delete);
     cJSON_AddNumberToObject(value.get(), "count", static_cast<double>(count));
@@ -199,10 +199,10 @@ bool tool_enabled(size_t index) {
 }
 std::string application_schema() {
     std::string enum_values = "\"launcher\"";
-    std::string labels = PASSPORT_TR("launcher=应用列表", "launcher=應用列表");
+    std::string labels = PASSPORT_TR("launcher=App list", "launcher=App list");
     if (available_music_app() != APP_ID_COUNT) {
         enum_values += ",\"music\"";
-        labels += PASSPORT_TR("; music=默认音乐", "; music=預設音樂");
+        labels += PASSPORT_TR("; music=Default music", "; music=Default music");
     }
     for (size_t i = 0; i < app_registry_openable_count(); ++i) {
         const passport_app_t *app = app_registry_get_openable(i);
@@ -252,7 +252,7 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
     Request request;
     const passport_app_id_t owner = tool_owner(name);
     if (owner != APP_ID_COUNT && !app_registry_enabled(owner))
-        return fail(PASSPORT_TR("该应用已在设置中关闭，请先在设置里开启", "此應用已停用，請先在設定中開啟"));
+        return fail(PASSPORT_TR("App is disabled; enable it in Settings first", "App is disabled; enable it in Settings first"));
     if (!std::strcmp(name,"self.device.get_status")) request.action=Action::Status;
     else if (!std::strcmp(name,"self.audio.set_volume")) request.action=Action::Volume;
     else if (!std::strcmp(name,"self.screen.set_brightness")) request.action=Action::Brightness;
@@ -263,70 +263,70 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
     else if (!std::strcmp(name,"self.pomodoro.control")) request.action=Action::Pomodoro;
     else if (!std::strcmp(name,"self.music.play") || !std::strcmp(name,"self.qq_music.play") || !std::strcmp(name,"self.radio.play") ||
              !std::strcmp(name,"self.podcast.play") || !std::strcmp(name,"self.audiobook.play")) request.action=Action::Handover;
-    else if (!std::strcmp(name,"self.music.search")) return cJSON_IsObject(args)?search(args):fail(PASSPORT_TR("请说出要搜索的歌名或歌手", "請說出要搜尋的歌名或歌手"));
-    else if (!std::strcmp(name,"self.audiobook.shelf")) return cJSON_IsObject(args)?shelf_query(args):fail(PASSPORT_TR("请提供有效的书架查询参数", "請提供有效的書架查詢參數"));
+    else if (!std::strcmp(name,"self.music.search")) return cJSON_IsObject(args)?search(args):fail(PASSPORT_TR("Please specify a song or artist", "Please specify a song or artist"));
+    else if (!std::strcmp(name,"self.audiobook.shelf")) return cJSON_IsObject(args)?shelf_query(args):fail(PASSPORT_TR("Invalid shelf query parameters", "Invalid shelf query parameters"));
     else return {};
-    if (!cJSON_IsObject(args)) return fail(PASSPORT_TR("请提供有效的设备控制参数", "請提供有效的裝置控制參數"));
+    if (!cJSON_IsObject(args)) return fail(PASSPORT_TR("Invalid device control parameters", "Invalid device control parameters"));
     request.token=token;
     if (request.action==Action::Volume || request.action==Action::Brightness) {
         if (request.action == Action::Volume) {
             const cJSON *target = cJSON_GetObjectItemCaseSensitive(args, "target");
             if (target) {
                 const char *kind = cJSON_GetStringValue(target);
-                if (!kind) return fail(PASSPORT_TR("请选择音量类型", "請選擇音量類型"));
+                if (!kind) return fail(PASSPORT_TR("Please choose a volume target", "Please choose a volume target"));
                 if (!std::strcmp(kind, "pomodoro")) request.action = Action::PomodoroVolume;
                 else if (!std::strcmp(kind, "reminder")) request.action = Action::ReminderVolume;
-                else if (std::strcmp(kind, "master")) return fail(PASSPORT_TR("请选择音量类型", "請選擇音量類型"));
+                else if (!std::strcmp(kind, "master")) return fail(PASSPORT_TR("Please choose a volume target", "Please choose a volume target"));
             }
         }
         const cJSON *percent=cJSON_GetObjectItemCaseSensitive(args,"percent");
         const cJSON *delta=cJSON_GetObjectItemCaseSensitive(args,"delta");
-        if (bool(percent)==bool(delta)) return fail(PASSPORT_TR("请只指定一个绝对百分比或增减幅度", "請只指定一個絕對百分比或增減幅度"));
+        if (bool(percent)==bool(delta)) return fail(PASSPORT_TR("Specify exactly one of percent or delta", "Specify exactly one of percent or delta"));
         const cJSON *value=percent?percent:delta;
         if (!integer(value,delta?-100:request.action==Action::Brightness?10:0,100))
-            return fail(PASSPORT_TR("音量范围0到100，亮度范围10到100；增减幅度为整数百分比", "音量範圍 0 到 100，亮度範圍 10 到 100；增減幅度為整數百分比"));
+            return fail(PASSPORT_TR("Volume: 0-100, brightness: 10-100; delta must be an integer", "Volume: 0-100, brightness: 10-100; delta must be an integer"));
         request.value=value->valueint;request.relative=delta!=nullptr;
     } else if (request.action==Action::Settings) {
         if (!allowed_fields(args, {"theme", "screen_timeout_seconds", "key_sound"}))
-            return fail(PASSPORT_TR("存在不支持或重复的设置参数", "存在不支援或重複的設定參數"));
+            return fail(PASSPORT_TR("Unsupported or duplicate settings parameters", "Unsupported or duplicate settings parameters"));
         const cJSON *theme = cJSON_GetObjectItemCaseSensitive(args, "theme");
         const cJSON *timeout = cJSON_GetObjectItemCaseSensitive(args, "screen_timeout_seconds");
         const cJSON *key_sound = cJSON_GetObjectItemCaseSensitive(args, "key_sound");
-        if (!theme && !timeout && !key_sound) return fail(PASSPORT_TR("请指定要修改的主题、熄屏时间或按键音效", "請指定要修改的主題、休眠時間或按鍵音效"));
+        if (!theme && !timeout && !key_sound) return fail(PASSPORT_TR("Specify theme, screen timeout, or key sound", "Specify theme, screen timeout, or key sound"));
         if (theme) {
             if (!cJSON_IsString(theme) || !parse_theme(theme->valuestring, &request.theme))
-                return fail(PASSPORT_TR("不支持的主题，可选：经典绿、旅行仪器、像素白、霓虹黑、曜石工坊、日光、静夜", "不支援的主題，可選：經典綠、旅行儀器、像素白、霓虹黑、曜石工坊、日光、靜夜"));
+                return fail(PASSPORT_TR("Unsupported theme. Options: classic, travel, playful, neon, studio, day, night", "Unsupported theme. Options: classic, travel, playful, neon, studio, day, night"));
             request.has_theme = true;
         }
         if (timeout) {
             if (!integer(timeout, 0, 300) || !valid_timeout(timeout->valueint))
-                return fail(PASSPORT_TR("熄屏时间仅支持 0（常亮）、15、30、60、120 或 300 秒", "自動休眠時間僅支援 0（常亮）、15、30、60、120 或 300 秒"));
+                return fail(PASSPORT_TR("Timeout must be 0 (Always on), 15, 30, 60, 120, or 300s", "Timeout must be 0 (Always on), 15, 30, 60, 120, or 300s"));
             request.timeout = static_cast<uint16_t>(timeout->valueint);
             request.has_timeout = true;
         }
         if (key_sound) {
-            if (!cJSON_IsBool(key_sound)) return fail(PASSPORT_TR("按键音效参数必须是 true 或 false", "按鍵音效參數必須是 true 或 false"));
+            if (!cJSON_IsBool(key_sound)) return fail(PASSPORT_TR("key_sound must be true or false", "key_sound must be true or false"));
             request.key_sound = cJSON_IsTrue(key_sound);
             request.has_key_sound = true;
         }
     } else if (request.action==Action::Profile) {
-        if (!allowed_fields(args, {"name", "signature"})) return fail(PASSPORT_TR("存在不支持或重复的资料参数", "存在不支援或重複的資料參數"));
+        if (!allowed_fields(args, {"name", "signature"})) return fail(PASSPORT_TR("Unsupported or duplicate profile parameters", "Unsupported or duplicate profile parameters"));
         const cJSON *pname = cJSON_GetObjectItemCaseSensitive(args, "name");
         const cJSON *sig = cJSON_GetObjectItemCaseSensitive(args, "signature");
-        if (!pname && !sig) return fail(PASSPORT_TR("请说明要修改的名字或个性签名", "請說明要修改的名字或個人簽名"));
+        if (!pname && !sig) return fail(PASSPORT_TR("Specify a name or signature to update", "Specify a name or signature to update"));
         if (pname) {
-            if (!cJSON_IsString(pname)) return fail(PASSPORT_TR("名字必须是文字", "名字必須是文字"));
-            if (has_control_chars(pname->valuestring)) return fail(PASSPORT_TR("名字不能包含换行或控制字符", "名字不能包含換行或控制字元"));
+            if (!cJSON_IsString(pname)) return fail(PASSPORT_TR("Name must be text", "Name must be text"));
+            if (has_control_chars(pname->valuestring)) return fail(PASSPORT_TR("Name cannot contain newlines or control characters", "Name cannot contain newlines or control characters"));
             if (std::strlen(pname->valuestring) >= sizeof(request.profile_name))
-                return fail(PASSPORT_TR("名字太长，最多约 9 个汉字或 31 个字母", "名字太長，最多約 9 個中文字或 31 個英文字母"));
+                return fail(PASSPORT_TR("Name too long (max 31 ASCII chars / ~9 CJK)", "Name too long (max 31 ASCII chars / ~9 CJK)"));
             std::strcpy(request.profile_name, pname->valuestring);
             request.has_name = true;
         }
         if (sig) {
-            if (!cJSON_IsString(sig)) return fail(PASSPORT_TR("个性签名必须是文字", "個人簽名必須是文字"));
-            if (has_control_chars(sig->valuestring)) return fail(PASSPORT_TR("个性签名不能包含换行或控制字符", "個人簽名不能包含換行或控制字元"));
+            if (!cJSON_IsString(sig)) return fail(PASSPORT_TR("Signature must be text", "Signature must be text"));
+            if (has_control_chars(sig->valuestring)) return fail(PASSPORT_TR("Signature cannot contain newlines or control characters", "Signature cannot contain newlines or control characters"));
             if (std::strlen(sig->valuestring) >= sizeof(request.profile_signature))
-                return fail(PASSPORT_TR("个性签名太长，最多约 31 个汉字或 95 个字母", "個人簽名太長，最多約 31 個中文字或 95 個英文字母"));
+                return fail(PASSPORT_TR("Signature too long (max 95 ASCII chars / ~31 CJK)", "Signature too long (max 95 ASCII chars / ~31 CJK)"));
             std::strcpy(request.profile_signature, sig->valuestring);
             request.has_signature = true;
         }
@@ -335,27 +335,27 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
         for (const cJSON *field=args->child;field;field=field->next) {
             const unsigned bit=field->string&&!std::strcmp(field->string,"action")?1:
                 field->string&&!std::strcmp(field->string,"phase")?2:0;
-            if (!bit || (fields&bit)) return fail(PASSPORT_TR("番茄钟只接受 action 和 phase，暂不支持自定义时长", "番茄鐘只接受 action 和 phase，暫不支援自訂時長"));
+            if (!bit || (fields&bit)) return fail(PASSPORT_TR("Pomodoro accepts only action and phase; custom durations unsupported", "Pomodoro accepts only action and phase; custom durations unsupported"));
             fields|=bit;
         }
         const auto *action=cJSON_GetObjectItemCaseSensitive(args,"action");
         const auto *phase=cJSON_GetObjectItemCaseSensitive(args,"phase");
-        if (!cJSON_IsString(action)) return fail(PASSPORT_TR("请指定查询、开始、暂停、继续或重置番茄钟", "請指定查詢、開始、暫停、繼續或重置番茄鐘"));
+        if (!cJSON_IsString(action)) return fail(PASSPORT_TR("Specify status, start, pause, resume, or reset", "Specify status, start, pause, resume, or reset"));
         unsigned index=0;
         while (index<5 && std::strcmp(action->valuestring,timer_actions[index])) ++index;
-        if (index==5) return fail(PASSPORT_TR("不支持的番茄钟操作", "不支援的番茄鐘操作"));
+        if (index==5) return fail(PASSPORT_TR("Unsupported pomodoro action", "Unsupported pomodoro action"));
         request.timer_action=static_cast<pomodoro_action_t>(index);
         if (phase) {
             if (request.timer_action!=POMODORO_START || !cJSON_IsString(phase))
-                return fail(PASSPORT_TR("仅开始计时时可以指定专注或休息类型", "僅開始計時時可以指定專注或休息類型"));
+                return fail(PASSPORT_TR("Phase is allowed only when starting the timer", "Phase is allowed only when starting the timer"));
             index=0;
             while (index<3 && std::strcmp(phase->valuestring,timer_phases[index])) ++index;
-            if (index==3) return fail(PASSPORT_TR("仅支持25分钟专注、5分钟短休息、15分钟长休息", "僅支援 25 分鐘專注、5 分鐘短休息、15 分鐘長休息"));
+            if (index==3) return fail(PASSPORT_TR("Only 25m focus, 5m short break, and 15m long break are supported", "Only 25m focus, 5m short break, and 15m long break are supported"));
             request.timer_phase=static_cast<uint8_t>(index);
         }
     } else if (request.action==Action::Open || request.action==Action::AppEnabled) {
         const auto *app=cJSON_GetObjectItemCaseSensitive(args,"app");
-        if (!cJSON_IsString(app)) return fail(PASSPORT_TR("请明确应用名称", "請明確指定應用程式名稱"));
+        if (!cJSON_IsString(app)) return fail(PASSPORT_TR("Please specify an app name", "Please specify an app name"));
         if (!std::strcmp(app->valuestring, "launcher")) request.app = APP_ID_LAUNCHER;
         if (!std::strcmp(app->valuestring, "music"))
             request.app = request.action == Action::Open ? available_music_app() : APP_ID_NETEASE;
@@ -370,14 +370,14 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
             for (size_t i = 0; i < app_registry_toggle_count(); ++i) {
                 const auto *item = app_registry_get_toggleable(i);
                 if (item && !std::strcmp(app->valuestring, item->key) && !app_registry_enabled(item->id))
-                    return fail(PASSPORT_TR("该应用已禁用，请先在设置中开启", "此應用已停用，請先在設定中開啟"));
+                    return fail(PASSPORT_TR("App is disabled; enable it in Settings first", "App is disabled; enable it in Settings first"));
             }
         }
-        if (request.app == APP_ID_COUNT) return fail(PASSPORT_TR("设备没有这个应用", "裝置沒有這個應用"));
+        if (request.app == APP_ID_COUNT) return fail(PASSPORT_TR("App not found on device", "App not found on device"));
         if (request.action==Action::AppEnabled) {
             const auto *enabled=cJSON_GetObjectItemCaseSensitive(args,"enabled");
-            if (!cJSON_IsBool(enabled)) return fail(PASSPORT_TR("请明确要启用还是禁用", "請明確指定要啟用還是停用"));
-            if (request.app==APP_ID_XIAOZHI) return fail(PASSPORT_TR("请在 Studio 中设置小智自己的开关", "請在 Studio 中設定小智自己的開關"));
+            if (!cJSON_IsBool(enabled)) return fail(PASSPORT_TR("Specify whether to enable or disable", "Specify whether to enable or disable"));
+            if (request.app==APP_ID_XIAOZHI) return fail(PASSPORT_TR("Toggle Xiaozhi from Studio instead", "Toggle Xiaozhi from Studio instead"));
             request.enabled=cJSON_IsTrue(enabled);
         }
     } else if (request.action==Action::Handover) {
@@ -386,54 +386,54 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
         const char *error=nullptr;
         const auto *stop=cJSON_GetObjectItemCaseSensitive(args,"stop_after_minutes");
         if (stop) {
-            if (!integer(stop,1,voice_intent::kMaxStopMinutes)) return fail(PASSPORT_TR("定时停止请用1到180分钟的整数", "定時停止請用 1 到 180 分鐘的整數"));
+            if (!integer(stop,1,voice_intent::kMaxStopMinutes)) return fail(PASSPORT_TR("Sleep timer must be an integer from 1 to 180 minutes", "Sleep timer must be an integer from 1 to 180 minutes"));
             media.stop_minutes=static_cast<uint16_t>(stop->valueint);
         }
         if (!std::strcmp(name,"self.radio.play")) {
             media.app=APP_ID_RADIO;media.source=Source::Radio;
             const auto *city = cJSON_GetObjectItemCaseSensitive(args, "city");
             const auto *station = cJSON_GetObjectItemCaseSensitive(args, "station");
-            if (!city && !station) return fail(PASSPORT_TR("请说出城市、省份或电台名称", "請說出城市、省份或電台名稱"));
+            if (!city && !station) return fail(PASSPORT_TR("Please specify a city, province, or station name", "Please specify a city, province, or station name"));
             if (city && !text_field(args,"city",true,media.name,sizeof(RadioLocation::city),&error)) return fail(error);
             if (!text_field(args,"station",!city,media.detail,sizeof(media.detail),&error)) return fail(error);
             if (city && !radio_catalog_known_place(media.name))
-                return fail(PASSPORT_TR("没有这个城市或省份的电台目录，请说中国的城市或省份名", "沒有這個城市或省份的電台目錄，請說城市或省份名稱"));
+                return fail(PASSPORT_TR("No radio directory for that city or province", "No radio directory for that city or province"));
             media.radio_station_only = !city;
         } else if (!std::strcmp(name,"self.podcast.play")) {
             const auto *source = cJSON_GetObjectItemCaseSensitive(args, "source");
             const auto *latest = cJSON_GetObjectItemCaseSensitive(args, "latest");
             const auto *query = cJSON_GetObjectItemCaseSensitive(args, "query");
             if (!cJSON_IsString(source) || (latest && !cJSON_IsBool(latest)))
-                return fail(PASSPORT_TR("请指定播客名称、热门或推荐", "請指定 Podcast 名稱、熱門或推薦"));
+                return fail(PASSPORT_TR("Specify a podcast name, hot, or recommended", "Specify a podcast name, hot, or recommended"));
             media.app = APP_ID_PODCAST;
             if (!std::strcmp(source->valuestring, "search")) media.source = Source::PodcastSearch;
             else if (!std::strcmp(source->valuestring, "hot")) media.source = Source::PodcastHot;
             else if (!std::strcmp(source->valuestring, "recommended")) media.source = Source::PodcastRecommended;
-            else return fail(PASSPORT_TR("不支持的播客来源", "不支援的 Podcast 來源"));
+            else return fail(PASSPORT_TR("Unsupported podcast source", "Unsupported podcast source"));
             if (media.source == Source::PodcastSearch) {
                 if (!text_field(args, "query", true, media.name, sizeof(media.name), &error)) return fail(error);
-            } else if (query) return fail(PASSPORT_TR("只有按名称搜索时需要播客名称", "只有按名稱搜尋時需要 Podcast 名稱"));
+            } else if (query) return fail(PASSPORT_TR("Podcast query is only used with search", "Podcast query is only used with search"));
             media.podcast_latest = cJSON_IsTrue(latest);
         } else if (!std::strcmp(name,"self.audiobook.play")) {
             const auto *source = cJSON_GetObjectItemCaseSensitive(args, "source");
             const auto *query = cJSON_GetObjectItemCaseSensitive(args, "query");
-            if (!cJSON_IsString(source)) return fail(PASSPORT_TR("请指定有声书书名、继续听书或热门有声书", "請指定有聲書書名、繼續聽書或熱門有聲書"));
+            if (!cJSON_IsString(source)) return fail(PASSPORT_TR("Specify a book title, resume, or hot audiobooks", "Specify a book title, resume, or hot audiobooks"));
             media.app = APP_ID_AUDIOBOOK;
             if (!std::strcmp(source->valuestring, "search")) media.source = Source::AudiobookSearch;
             else if (!std::strcmp(source->valuestring, "resume")) media.source = Source::AudiobookResume;
             else if (!std::strcmp(source->valuestring, "hot")) media.source = Source::AudiobookHot;
-            else return fail(PASSPORT_TR("不支持的听书来源", "不支援的聽書來源"));
+            else return fail(PASSPORT_TR("Unsupported audiobook source", "Unsupported audiobook source"));
             if (media.source == Source::AudiobookSearch) {
                 if (!text_field(args, "query", true, media.name, sizeof(media.name), &error)) return fail(error);
-            } else if (query) return fail(PASSPORT_TR("只有按书名搜索时需要有声书名称", "只有按書名搜尋時需要有聲書名稱"));
+            } else if (query) return fail(PASSPORT_TR("Book query is only used with search", "Book query is only used with search"));
         } else if (!std::strcmp(name,"self.qq_music.play")) {
             if (!allowed_fields(args,{"source","query","name","shuffle","stop_after_minutes"}))
-                return fail(PASSPORT_TR("存在不支持或重复的 QQ 音乐参数", "存在不支援或重複的 QQ 音樂參數"));
+                return fail(PASSPORT_TR("Unsupported or duplicate QQ Music parameters", "Unsupported or duplicate QQ Music parameters"));
             media.app=APP_ID_QQ_MUSIC;
             const auto *source=cJSON_GetObjectItemCaseSensitive(args,"source");
             const auto *shuffle=cJSON_GetObjectItemCaseSensitive(args,"shuffle");
             const char *kind=cJSON_GetStringValue(source);
-            if (!kind) return fail(PASSPORT_TR("请指定搜索歌曲，或播放热歌榜、流行榜、新歌、我喜欢、猜你喜欢、某个歌单", "請指定搜尋歌曲，或播放熱歌榜、流行榜、新歌、我喜歡、猜你喜歡、某個歌單"));
+            if (!kind) return fail(PASSPORT_TR("Specify search, hot, pop, new, favorites, guess, or playlist", "Specify search, hot, pop, new, favorites, guess, or playlist"));
             if (!std::strcmp(kind,"search")) media.source=Source::Search;
             else if (!std::strcmp(kind,"hot")) media.source=Source::QqHot;
             else if (!std::strcmp(kind,"pop")) media.source=Source::QqPop;
@@ -441,25 +441,25 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
             else if (!std::strcmp(kind,"favorites")) media.source=Source::Favorites;
             else if (!std::strcmp(kind,"guess")) media.source=Source::QqGuess;
             else if (!std::strcmp(kind,"playlist")) media.source=Source::Playlist;
-            else return fail(PASSPORT_TR("不支持的 QQ 音乐来源", "不支援的 QQ 音樂來源"));
-            if (shuffle && !cJSON_IsBool(shuffle)) return fail(PASSPORT_TR("随机播放参数必须是 true 或 false", "隨機播放參數必須是 true 或 false"));
+            else return fail(PASSPORT_TR("Unsupported QQ Music source", "Unsupported QQ Music source"));
+            if (shuffle && !cJSON_IsBool(shuffle)) return fail(PASSPORT_TR("shuffle must be true or false", "shuffle must be true or false"));
             media.shuffle=cJSON_IsTrue(shuffle);
             if ((media.source==Source::Search && !text_field(args,"query",true,media.name,sizeof(media.name),&error)) ||
                 (media.source==Source::Playlist && !text_field(args,"name",true,media.name,sizeof(media.name),&error)))
                 return fail(error);
-            if (media.source==Source::Search && has_control_chars(media.name)) return fail(PASSPORT_TR("歌名或歌手不能包含控制字符", "歌名或歌手不能包含控制字元"));
+            if (media.source==Source::Search && has_control_chars(media.name)) return fail(PASSPORT_TR("Song or artist cannot contain control characters", "Song or artist cannot contain control characters"));
         } else {
             media.app=APP_ID_NETEASE;
             const auto *source=cJSON_GetObjectItemCaseSensitive(args,"source");
             const auto *shuffle=cJSON_GetObjectItemCaseSensitive(args,"shuffle");
             const auto *song=cJSON_GetObjectItemCaseSensitive(args,"song_id");
-            if (!cJSON_IsString(source)) return fail(PASSPORT_TR("请指定搜索歌曲，或播放我喜欢的音乐、每日推荐、某个歌单", "請指定搜尋歌曲，或播放我喜歡的音樂、每日推薦、某個歌單"));
+            if (!cJSON_IsString(source)) return fail(PASSPORT_TR("Specify search, favorites, daily, or playlist", "Specify search, favorites, daily, or playlist"));
             if (!std::strcmp(source->valuestring,"search")) media.source=Source::Search;
             else if (!std::strcmp(source->valuestring,"favorites")) media.source=Source::Favorites;
             else if (!std::strcmp(source->valuestring,"daily")) media.source=Source::Daily;
             else if (!std::strcmp(source->valuestring,"playlist")) media.source=Source::Playlist;
-            else return fail(PASSPORT_TR("不支持的音乐来源", "不支援的音樂來源"));
-            if (shuffle && !cJSON_IsBool(shuffle)) return fail(PASSPORT_TR("随机播放参数必须是 true 或 false", "隨機播放參數必須是 true 或 false"));
+            else return fail(PASSPORT_TR("Unsupported music source", "Unsupported music source"));
+            if (shuffle && !cJSON_IsBool(shuffle)) return fail(PASSPORT_TR("shuffle must be true or false", "shuffle must be true or false"));
             media.shuffle=cJSON_IsTrue(shuffle);
             const bool search=media.source==Source::Search;
             if ((search && !text_field(args,"query",true,media.name,sizeof(media.name),&error)) ||
@@ -469,24 +469,24 @@ std::string call(const char *name,const cJSON *args,uint64_t token) {
                 // NetEase ids exceed int; JSON numbers stay exact below 2^53.
                 if (!search || !cJSON_IsNumber(song) || song->valuedouble<1 || song->valuedouble>9007199254740991.0 ||
                     song->valuedouble!=static_cast<double>(static_cast<uint64_t>(song->valuedouble)))
-                    return fail(PASSPORT_TR("song_id 只能配合搜索结果使用，且必须是搜索返回的编号", "song_id 只能配合搜尋結果使用，且必須是搜尋傳回的編號"));
+                    return fail(PASSPORT_TR("song_id can only be used with a search result ID", "song_id can only be used with a search result ID"));
                 media.song_id=static_cast<uint64_t>(song->valuedouble);
             }
         }
     }
     const Result result=execute(request);
     switch(result.error) {
-        case Error::Busy:return fail(PASSPORT_TR("设备正在处理其他请求，请稍后再试", "裝置正在處理其他請求，請稍後再試"));
-        case Error::Inactive:return fail(PASSPORT_TR("小智已退出，未执行设备控制", "小智已離開，未執行裝置控制"));
-        case Error::Storage:return fail(PASSPORT_TR("设置保存失败，未应用新值，请稍后重试", "設定儲存失敗，未套用新值，請稍後重試"));
-        case Error::Timeout:return fail(PASSPORT_TR("执行结果尚未确认，请查询设备状态后再决定是否重试", "執行結果尚未確認，請查詢裝置狀態後再決定是否重試"));
-        case Error::Invalid:return fail(PASSPORT_TR("参数长度或格式不符合要求，请确认后重试", "參數長度或格式不符合要求，請確認後重試"));
-        case Error::Alarm:return fail(PASSPORT_TR("请先处理当前提醒，再打开其他应用", "請先處理目前的提醒，再開啟其他應用程式"));
-        case Error::UnknownApp:return fail(PASSPORT_TR("该应用不支持此操作", "此應用程式不支援這個操作"));
-        case Error::AppDisabled:return fail(PASSPORT_TR("应用已禁用。请询问是否重新启用，再尝试打开", "應用程式已停用。請詢問是否重新啟用，再嘗試開啟"));
-        case Error::AlreadyOpen:return fail(PASSPORT_TR("小智已经在运行，无需再次打开", "小智已經在執行，無需再次開啟"));
-        case Error::TimerConflict:return fail(PASSPORT_TR("番茄钟状态不支持此操作，请先查询状态；已暂停请继续，未开始或已结束请开始。不要自行重置已有计时", "番茄鐘狀態不支援此操作，請先查詢狀態；已暫停請繼續，未開始或已結束請開始。不要自行重置現有計時"));
-        case Error::TimerInvalid:return fail(PASSPORT_TR("无效的番茄钟操作", "無效的番茄鐘操作"));
+        case Error::Busy:return fail(PASSPORT_TR("Device is busy, please try again later", "Device is busy, please try again later"));
+        case Error::Inactive:return fail(PASSPORT_TR("Xiaozhi exited before executing command", "Xiaozhi exited before executing command"));
+        case Error::Storage:return fail(PASSPORT_TR("Failed to save settings; value not applied", "Failed to save settings; value not applied"));
+        case Error::Timeout:return fail(PASSPORT_TR("Result unconfirmed; check device status before retrying", "Result unconfirmed; check device status before retrying"));
+        case Error::Invalid:return fail(PASSPORT_TR("Invalid parameter length or format", "Invalid parameter length or format"));
+        case Error::Alarm:return fail(PASSPORT_TR("Dismiss the active reminder before opening another app", "Dismiss the active reminder before opening another app"));
+        case Error::UnknownApp:return fail(PASSPORT_TR("Operation not supported by this app", "Operation not supported by this app"));
+        case Error::AppDisabled:return fail(PASSPORT_TR("App is disabled. Ask whether to enable it first", "App is disabled. Ask whether to enable it first"));
+        case Error::AlreadyOpen:return fail(PASSPORT_TR("Xiaozhi is already running", "Xiaozhi is already running"));
+        case Error::TimerConflict:return fail(PASSPORT_TR("Pomodoro state conflicts with action; check status first", "Pomodoro state conflicts with action; check status first"));
+        case Error::TimerInvalid:return fail(PASSPORT_TR("Invalid pomodoro action", "Invalid pomodoro action"));
         case Error::None:break;
     }
     Json value(cJSON_CreateObject(),cJSON_Delete);

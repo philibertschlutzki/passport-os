@@ -43,26 +43,26 @@ from portrait_encoder import (
 from voice_engine import VoiceEngine, list_output_devices, resolve_key_spec
 
 APP_NAMES = {
-    0: "应用抽屉",
-    1: "收音机",
-    2: "随身语音",
-    3: "小智",
-    4: "手机设置",
-    5: "设置",
-    6: "首页",
-    7: "像素游戏",
-    8: "俄罗斯方块",
-    9: "秒表",
-    10: "声音跳一跳",
+    0: "App Drawer",
+    1: "Radio",
+    2: "Wireless Mic",
+    3: "Xiaozhi",
+    4: "Phone Settings",
+    5: "Settings",
+    6: "Home",
+    7: "Pixel Game",
+    8: "Tetris",
+    9: "Stopwatch",
+    10: "Voice Jump",
     11: "Muse",
-    12: "番茄时钟",
-    13: "网易云音乐",
-    14: "备忘提醒",
-    15: "文字清单",
-    16: "播客",
-    17: "听书",
-    18: "QQ 音乐",
-    19: "手机耳机播放",
+    12: "Pomodoro",
+    13: "NetEase Music",
+    14: "Reminders",
+    15: "Checklists",
+    16: "Podcasts",
+    17: "Audiobooks",
+    18: "QQ Music",
+    19: "Phone Audio",
 }
 
 def _bundle_dir() -> Path:
@@ -458,11 +458,11 @@ class StudioBackend:
                 first = self.voice.send_external_ptt(False)
                 second = self.voice.send_external_ptt(False)
                 if not (first or second) and self.voice.snapshot()["linked"]:
-                    return "设备尚未确认停麦，正在重试"
+                    return "Device has not confirmed mic stop yet; retrying"
             elif self._owned_mode == "bg_mic":
                 reply = self.device.rpc("bg_mic", {"active": False}, timeout=0.6, retries=1)
                 if not reply.get("ok"):
-                    return "设备尚未确认停麦，正在重试"
+                    return "Device has not confirmed mic stop yet; retrying"
         self._owned_mode = ""
         self._owned_session = None
         self._mic_retry_route = ""
@@ -486,7 +486,7 @@ class StudioBackend:
 
     def start_mic_test(self, seconds: float) -> dict[str, Any]:
         if type(seconds) not in (int, float) or not 0 < seconds <= 10:
-            return {"ok": False, "error": "试音时长应在 10 秒以内"}
+            return {"ok": False, "error": "Mic test duration must be 10 seconds or less"}
         _, error = self._pc_mic_route(self.device.snapshot(), self.voice.snapshot())
         if error:
             return {"ok": False, "error": error}
@@ -811,7 +811,7 @@ class StudioBackend:
                 b64 = b64.split(",", 1)[1]
             img = load_image_from_bytes(base64.b64decode(b64))
         else:
-            return {"ok": False, "error": "请先上传一张照片"}
+            return {"ok": False, "error": "Please upload a photo first"}
 
         if mode == "color":
             blob = encode_pt37_rgb565(img, zoom, pan_x, pan_y)
@@ -833,10 +833,10 @@ def _save_window_screenshot(device: DeviceClient, window: Any) -> dict[str, Any]
 
     png, error = _capture_screenshot(device)
     if not png:
-        return {"ok": False, "error": error or "未能获取设备截图"}
+        return {"ok": False, "error": error or "Could not capture device screenshot"}
     dialog = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
     selected = window.create_file_dialog(
-        dialog, save_filename="passport-screen.png", file_types=("PNG 图片 (*.png)",)
+        dialog, save_filename="passport-screen.png", file_types=("PNG Images (*.png)",)
     )
     if not selected:
         return {"ok": False, "cancelled": True}
@@ -849,13 +849,13 @@ def _save_window_screenshot(device: DeviceClient, window: Any) -> dict[str, Any]
             temp.write(png)
         os.replace(temp_path, path)
     except OSError as exc:
-        return {"ok": False, "error": f"保存失败，请检查文件夹权限或磁盘空间（{exc.strerror or exc}）"}
+        return {"ok": False, "error": f"Save failed. Check folder permissions or disk space ({exc.strerror or exc})"}
     finally:
         if temp_path is not None and temp_path.exists():
             try:
                 temp_path.unlink()
             except OSError as exc:
-                _log_warning(f"无法清理截图临时文件 {temp_path}: {exc}")
+                _log_warning(f"Could not clean up temporary screenshot file {temp_path}: {exc}")
     return {"ok": True, "path": str(path)}
 
 
@@ -869,11 +869,11 @@ def firmware_latest_payload(finder: Callable[[], dict[str, Any] | None] | None =
                   else release_status(refresh=refresh))
     except Exception:
         return {"ok": False, "error": "unreachable", "repo": DEFAULT_REPO,
-                "message": "暂时无法查询版本，请检查网络后重试。"}
+                "message": "Could not check for updates right now. Check your network and try again."}
     if not result["ok"]:
-        result["message"] = "暂时无法确认最新版本，请稍后重试。"
+        result["message"] = "Could not verify the latest version right now. Please try again later."
     elif not result["release"]:
-        result["message"] = "GitHub 上还没有可用于保留数据升级的应用固件（*-app.bin）。"
+        result["message"] = "No keep-data app firmware (*-app.bin) is available on GitHub yet."
     return result
 
 
@@ -1212,7 +1212,7 @@ def create_http_server(
             if parsed.path == "/api/voice/capture-devices":
                 endpoint_id = body.get("endpoint_id")
                 if not isinstance(endpoint_id, str) or not endpoint_id.strip():
-                    self._send_json(400, {"ok": False, "error": "请选择麦克风"})
+                    self._send_json(400, {"ok": False, "error": "Please select a microphone"})
                 else:
                     self._capture_devices(endpoint_id)
                 return
@@ -1340,7 +1340,7 @@ def create_http_server(
             if parsed.path == "/api/firmware/inspect":
                 raw_path = str(body.get("path") or "").strip()
                 if not raw_path:
-                    self._send_json(200, {"ok": False, "error": "missing_path", "message": "请先选择固件文件。"})
+                    self._send_json(200, {"ok": False, "error": "missing_path", "message": "Please select a firmware file first."})
                     return
                 try:
                     self._send_json(200, inspect_firmware_image(raw_path))
@@ -1370,7 +1370,7 @@ def create_http_server(
                 locale = body.get("locale")
                 if (locale not in LOCALES or body.get("confirmed") is not True
                         or (status.get("fw_locale") in LOCALES and status["fw_locale"] != locale)):
-                    self._send_json(200, {"ok": False, "message": "请重新确认设备和固件语言。"})
+                    self._send_json(200, {"ok": False, "message": "Please re-confirm the device and firmware language."})
                     return
                 self._send_json(200, backend.flasher.start_online_upgrade(
                     str(body.get("port") or ""),
@@ -1512,7 +1512,7 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
 
     if browser_only:
         backend.updates.start()
-        print(f"AI Passport Studio 已在浏览器模式运行: {url}")
+        print(f"AI Passport Studio is running in browser mode: {url}")
         webbrowser.open(url)
         try:
             while True:
@@ -1557,7 +1557,7 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
 
     def pick_firmware_file():
         dialog = webview.FileDialog.OPEN if hasattr(webview, "FileDialog") else webview.OPEN_DIALOG
-        selected = window.create_file_dialog(dialog, file_types=("固件镜像 (*.bin)",))
+        selected = window.create_file_dialog(dialog, file_types=("Firmware Images (*.bin)",))
         if not selected:
             return {"ok": False, "cancelled": True}
         path = selected if isinstance(selected, str) else selected[0]
@@ -1653,14 +1653,14 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
     def _tray_mute(icon, item):
         result = backend.set_speaker()
         if not result.get("ok"):
-            backend._notify("扬声器", "设备未确认，请在 Studio 总览查看连接状态")
+            backend._notify("Speaker", "Device did not confirm. Check connection status in Studio Overview.")
 
     def _tray_toggle_pet(icon, item):
         backend.save_pet_config({"enabled": not backend.pet.config.get("enabled", True)})
 
     def _tray_feed_pet(icon, item):
         if not backend.pet.trigger_action("feed"):
-            backend._notify("零食罐空啦", "多敲敲键盘，每 300 键攒一份零食")
+            backend._notify("Treat jar empty", "Keep typing — every 300 keys earns a treat.")
 
     def _tray_quit(icon, item):
         nonlocal force_quit
@@ -1707,22 +1707,22 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
     })
 
     tray_menu = pystray.Menu(
-        pystray.MenuItem("打开 AI Passport Studio", _tray_open, default=True),
-        pystray.MenuItem("更新中心", lambda icon, item: _open_updates()),
-        pystray.MenuItem("静音 / 取消静音", _tray_mute),
+        pystray.MenuItem("Open AI Passport Studio", _tray_open, default=True),
+        pystray.MenuItem("Update Center", lambda icon, item: _open_updates()),
+        pystray.MenuItem("Mute / Unmute", _tray_mute),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(
-            "显示桌面宠物 (Ctrl+Alt+P)",
+            "Show Desktop Pet (Ctrl+Alt+P)",
             _tray_toggle_pet,
             checked=lambda item: bool(backend.pet.config.get("enabled", True)),
         ),
         pystray.MenuItem(
-            lambda item: f"喂零食（剩 {int(backend.pet.config.get('treats', 0))} 份）",
+            lambda item: f"Feed Treat ({int(backend.pet.config.get('treats', 0))} left)",
             _tray_feed_pet,
             enabled=lambda item: bool(backend.pet.config.get("enabled", True)),
         ),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("退出伴侣", _tray_quit),
+        pystray.MenuItem("Quit Companion", _tray_quit),
     )
     class StudioIcon(pystray.Icon):
         section = None
@@ -1747,7 +1747,7 @@ def run_desktop_app(port: int = 0, browser_only: bool = False, headless_check: b
         if not tray_icon.visible or not tray_icon.HAS_NOTIFICATION:
             raise RuntimeError("Tray not ready")
         tray_icon.section = section
-        tray_icon.notify(text + "，点击查看更新。", "AI Passport Studio 有可用更新")
+        tray_icon.notify(text + ". Click to view updates.", "AI Passport Studio Update Available")
 
     backend.notify_cb = _tray_notify
     backend.tray_refresh_cb = tray_icon.update_menu
@@ -1811,10 +1811,10 @@ def main() -> int:
         sys.argv = ["esptool", *sys.argv[2:]]
         esptool._main()
         return 0
-    ap = argparse.ArgumentParser(description="AI Passport Studio 电脑伴侣桌面应用")
-    ap.add_argument("--port", type=int, default=0, help="指定本地 UI 服务端口（默认自动分配）")
-    ap.add_argument("--browser", action="store_true", help="使用系统浏览器打开而不启动桌面窗口")
-    ap.add_argument("--headless-check", action="store_true", help="运行无窗口自检并退出")
+    ap = argparse.ArgumentParser(description="AI Passport Studio Desktop Companion App")
+    ap.add_argument("--port", type=int, default=0, help="Local UI server port (auto-assigned by default)")
+    ap.add_argument("--browser", action="store_true", help="Open in the system browser instead of a desktop window")
+    ap.add_argument("--headless-check", action="store_true", help="Run a headless self-check and exit")
     args = ap.parse_args()
     return run_desktop_app(port=args.port, browser_only=args.browser, headless_check=args.headless_check)
 

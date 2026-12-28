@@ -142,11 +142,11 @@ std::size_t s_settings_selected;
 std::size_t s_settings_row_count;
 std::size_t s_station_index;
 std::size_t s_station_count = 1;
-char s_station_name_text[64] = "清晨音乐";
-char s_station_description_text[96] = PASSPORT_TR("轻松音乐 · 网络直播", "輕鬆音樂 · 網路直播");
-char s_network_detail[64] = PASSPORT_TR("等待网络", "等待網路");
+char s_station_name_text[64] = "Morning Music";
+char s_station_description_text[96] = PASSPORT_TR("Easy Music · Live", "Easy Music · Live");
+char s_network_detail[64] = PASSPORT_TR("Waiting for Wi-Fi", "Waiting for Wi-Fi");
 char s_location_text[48] = "NATIONAL";
-char s_playback_detail[64] = PASSPORT_TR("准备播放", "準備播放");
+char s_playback_detail[64] = PASSPORT_TR("Ready", "Ready");
 RadioPlaybackState s_playback_state = RadioPlaybackState::Stopped;
 bool s_phone_wait_shown = false;
 portMUX_TYPE s_meter_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -319,15 +319,15 @@ static inline lv_obj_t *make_taskbar(lv_obj_t *parent) {
 
 const char *playback_text() {
     switch (s_playback_state) {
-        case RadioPlaybackState::Stopped: return PASSPORT_TR("已暂停", "已暫停");
-        case RadioPlaybackState::Connecting: return PASSPORT_TR("正在连接电台", "正在連線電台");
-        case RadioPlaybackState::Buffering: return PASSPORT_TR("正在缓冲", "正在緩衝");
-        case RadioPlaybackState::Playing: return "正在播放";
-        case RadioPlaybackState::Reconnecting: return PASSPORT_TR("信号中断，正在重连", "訊號中斷，正在重連");
-        case RadioPlaybackState::Error: return PASSPORT_TR("暂时无法播放", "暫時無法播放");
-        case RadioPlaybackState::Finished: return "已播完";
+        case RadioPlaybackState::Stopped: return PASSPORT_TR("Paused", "Paused");
+        case RadioPlaybackState::Connecting: return PASSPORT_TR("Connecting...", "Connecting...");
+        case RadioPlaybackState::Buffering: return PASSPORT_TR("Buffering", "Buffering");
+        case RadioPlaybackState::Playing: return "Playing";
+        case RadioPlaybackState::Reconnecting: return PASSPORT_TR("Lost signal, retrying", "Lost signal, retrying");
+        case RadioPlaybackState::Error: return PASSPORT_TR("Unavailable", "Unavailable");
+        case RadioPlaybackState::Finished: return "Finished";
     }
-    return PASSPORT_TR("准备播放", "準備播放");
+    return PASSPORT_TR("Ready", "Ready");
 }
 
 void apply_network() {
@@ -624,7 +624,7 @@ bool showing_playback_detail() {
 // retrying, so "播放失败" never stands without a reason.
 void apply_location() {
     if (s_location && s_phone_wait_shown) {
-        ui_pixel_label_set_text(s_location, PASSPORT_TR("长按上键切回喇叭", "長按上鍵切回喇叭"));
+        ui_pixel_label_set_text(s_location, PASSPORT_TR("Hold UP: speaker", "Hold UP: speaker"));
         ui_pixel_text_color(s_location, UI_WARNING);
         return;
     }
@@ -638,7 +638,7 @@ void apply_location() {
         ui_pixel_text_color(s_location, UI_TEXT_DIM);
         char location[152];
         bool is_national = !std::strcmp(s_location_text, "NATIONAL") ||
-                           !std::strcmp(s_station_description_text, PASSPORT_TR("在线电台", "線上電台")) ||
+                           !std::strcmp(s_station_description_text, PASSPORT_TR("Online Radio", "Online Radio")) ||
                            radio_national::featured_description(s_station_description_text);
         for (const auto &preset : kRadioPresets)
             if (!std::strcmp(s_station_description_text, preset.description)) is_national = true;
@@ -658,11 +658,11 @@ void apply_location() {
 void apply_playback() {
     if (!s_status || !s_play_icon) return;
     s_phone_wait_shown = s_network_connected && radio_player_waiting_for_phone();
-    const char *status=!s_network_connected?PASSPORT_TR("网络未连接", "網路未連線"):
-        s_phone_wait_shown ? PASSPORT_TR("等待手机", "等待手機") :
-        s_playback_state==RadioPlaybackState::Playing ? (phone_relay::active() ? PASSPORT_TR("手机播放", "手機播放") : "播放中") :
-        s_playback_state==RadioPlaybackState::Connecting?PASSPORT_TR("连接中", "連線中"):s_playback_state==RadioPlaybackState::Buffering?PASSPORT_TR("缓冲中", "緩衝中"):
-        s_playback_state==RadioPlaybackState::Reconnecting?PASSPORT_TR("重连中", "重連中"):s_playback_state==RadioPlaybackState::Error?PASSPORT_TR("播放失败", "播放失敗"):PASSPORT_TR("已暂停", "已暫停");
+    const char *status=!s_network_connected?PASSPORT_TR("Offline", "Offline"):
+        s_phone_wait_shown ? PASSPORT_TR("Wait phone", "Wait phone") :
+        s_playback_state==RadioPlaybackState::Playing ? (phone_relay::active() ? PASSPORT_TR("Phone", "Phone") : "Playing") :
+        s_playback_state==RadioPlaybackState::Connecting?PASSPORT_TR("Connecting", "Connecting"):s_playback_state==RadioPlaybackState::Buffering?PASSPORT_TR("Buffering", "Buffering"):
+        s_playback_state==RadioPlaybackState::Reconnecting?PASSPORT_TR("Retrying", "Retrying"):s_playback_state==RadioPlaybackState::Error?PASSPORT_TR("Error", "Error"):PASSPORT_TR("Paused", "Paused");
     ui_pixel_label_set_text(s_status,status);
     ui_pixel_text_color(s_status,
         s_playback_state==RadioPlaybackState::Error ? UI_DANGER
@@ -676,9 +676,9 @@ void apply_playback() {
                          s_playback_state == RadioPlaybackState::Reconnecting;
     // An error while playing is being retried or skipped; OK still pauses it.
     const bool pauses = playing || (s_playback_state == RadioPlaybackState::Error && radio_player_is_playing());
-    if (s_main_hint) ui_pixel_label_set_text(s_main_hint, !s_network_connected ? PASSPORT_TR("先用手机完成配网", "先用手機完成配網")
-        : pauses ? PASSPORT_TR("上下换台 · 确定暂停选台", "上下換台 · 確定暫停選台")
-        : PASSPORT_TR("确定播放 · 上下选台", "確定播放 · 上下選台"));
+    if (s_main_hint) ui_pixel_label_set_text(s_main_hint, !s_network_connected ? PASSPORT_TR("Set up Wi-Fi on phone", "Set up Wi-Fi on phone")
+        : pauses ? PASSPORT_TR("UP/DN Tune · OK Menu", "UP/DN Tune · OK Menu")
+        : PASSPORT_TR("OK Play · UP/DN Tune", "OK Play · UP/DN Tune"));
     apply_location();
     ui_pixel_label_set_text(s_play_icon, playing ? "II" : ">");
     ui_pixel_text_color(s_play_icon,
@@ -701,8 +701,8 @@ void apply_sleep_timer() {
     lv_obj_set_flag(s_sleep_timer,LV_OBJ_FLAG_HIDDEN,!visible);
     lv_obj_set_flag(s_status,LV_OBJ_FLAG_HIDDEN,visible);
     char value[32];
-    if(volume)std::snprintf(value,sizeof(value),"音量 %u%%",s_volume);
-    else std::snprintf(value,sizeof(value),PASSPORT_TR("定时 %02u:%02u", "定時 %02u:%02u"),(unsigned)(seconds/60),(unsigned)(seconds%60));
+    if(volume)std::snprintf(value,sizeof(value),"Vol %u%%",s_volume);
+    else std::snprintf(value,sizeof(value),PASSPORT_TR("Timer %02u:%02u", "Timer %02u:%02u"),(unsigned)(seconds/60),(unsigned)(seconds%60));
     ui_pixel_label_set_text(s_sleep_timer,value);
     apply_soft_status();
     s_last_sleep_seconds=seconds;
@@ -723,7 +723,7 @@ void build_soft_main() {
     s_main_group = soft_part(s_screen, 0, 0, 240, 320, nullptr);
     ui_soft_background(s_main_group);
     ui_pixel_wifi_bars_create(s_main_group, UI_STATUS_WIFI_X, 18, s_wifi_bars);
-    make_label(s_main_group, PASSPORT_TR("收音机", "收音機"), 42, 3, 106, UI_TEXT);
+    make_label(s_main_group, PASSPORT_TR("Radio", "Radio"), 42, 3, 106, UI_TEXT);
     s_battery = ui_pixel_battery_create(s_main_group, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
 
     s_station_number = make_label(s_main_group, "", 14, 33, 104, UI_TEXT_DIM, &lv_font_montserrat_14);
@@ -771,7 +771,7 @@ void build_soft_main() {
 
     s_meter = soft_part(s_main_group, 26, 241, 188, 18, draw_soft_meter);
     s_main_hint = ui_soft_footer(s_main_group, "",
-                                 PASSPORT_TR("播放时长按上下调音", "播放時長按上下調音"));
+                                 PASSPORT_TR("Hold UP/DN: volume", "Hold UP/DN: volume"));
 }
 
 void forget_soft_parts() {
@@ -824,7 +824,7 @@ void build_main() {
 
     ui_pixel_top_bar(s_main_group);
     ui_pixel_wifi_bars_create(s_main_group, UI_STATUS_WIFI_X, 18, s_wifi_bars);
-    make_label(s_main_group, PASSPORT_TR("收音机", "收音機"), 42, 3, 106, UI_TEXT, &buddy_font_16);
+    make_label(s_main_group, PASSPORT_TR("Radio", "Radio"), 42, 3, 106, UI_TEXT, &buddy_font_16);
     s_clock = nullptr;
     s_battery = ui_pixel_battery_create(s_main_group, UI_STATUS_BATTERY_X, 6, UI_TEXT,
                                         &lv_font_montserrat_14);
@@ -861,7 +861,7 @@ void build_main() {
     std::memset(s_drawn_levels, 0, sizeof(s_drawn_levels));
     lv_obj_add_event_cb(s_meter, draw_meter, LV_EVENT_DRAW_MAIN, nullptr);
     s_play_icon=make_label(s_main_group,"",0,0,1,kAmber);lv_obj_add_flag(s_play_icon,LV_OBJ_FLAG_HIDDEN);
-    s_main_hint=ui_pixel_footer(s_main_group,"",PASSPORT_TR("播放时长按上下调音", "播放時長按上下調音"),&buddy_font_16);
+    s_main_hint=ui_pixel_footer(s_main_group,"",PASSPORT_TR("Hold UP/DN: volume", "Hold UP/DN: volume"),&buddy_font_16);
 
     apply_network();
     apply_station();
@@ -889,29 +889,29 @@ void build_config(const char *ssid, const char *url) {
     for (auto &bar : s_wifi_bars) bar = nullptr;
     s_meter = nullptr;
 
-    make_label(s_screen, PASSPORT_TR("联网收音机", "連網收音機"), 12, 12, 216, kText, &ui_font_20);
-    lv_obj_t *tag = make_label(s_screen, PASSPORT_TR("首次配网", "首次配網"), 12, 45, 216, kAmber);
+    make_label(s_screen, PASSPORT_TR("Internet Radio", "Internet Radio"), 12, 12, 216, kText, &ui_font_20);
+    lv_obj_t *tag = make_label(s_screen, PASSPORT_TR("Wi-Fi Setup", "Wi-Fi Setup"), 12, 45, 216, kAmber);
     set_centered(tag);
     s_pair_dot = make_box(s_screen, 112, 77, 16, 16, kRed, LV_RADIUS_CIRCLE);
 
     lv_obj_t *panel = make_box(s_screen, 18, 111, 204, 132, kPanel, 10);
     lv_obj_set_style_border_color(panel, lv_color_hex(kGrid), 0);
     lv_obj_set_style_border_width(panel, 0, 0);
-    lv_obj_t *hint = make_label(panel, PASSPORT_TR("手机连接热点", "手機連接熱點"), 0, 14, 204, kMuted);
+    lv_obj_t *hint = make_label(panel, PASSPORT_TR("Join hotspot on phone", "Join hotspot on phone"), 0, 14, 204, kMuted);
     set_centered(hint);
     lv_obj_t *ssid_label = make_label(panel, ssid && ssid[0] ? ssid : "LEO Radio",
                                       8, 43, 188, kAmber);
     set_centered(ssid_label);
-    hint = make_label(panel, PASSPORT_TR("连接后会自动打开配网页面", "連線後會自動開啟配網頁面"), 0, 77, 204, kText);
+    hint = make_label(panel, PASSPORT_TR("Setup opens automatically", "Setup opens automatically"), 0, 77, 204, kText);
     set_centered(hint);
     lv_obj_t *address = make_label(panel, url && url[0] ? url : "192.168.4.1",
                                    0, 104, 204, kMuted,
                                    &lv_font_montserrat_14);
     set_centered(address);
-    hint = make_label(s_screen, PASSPORT_TR("请选择 2.4G 无线网络", "請選擇 2.4G 無線網路"), 12, 259, 216, kText);
+    hint = make_label(s_screen, PASSPORT_TR("Pick a 2.4 GHz Wi-Fi", "Pick a 2.4 GHz Wi-Fi"), 12, 259, 216, kText);
     make_taskbar(s_screen);
     set_centered(hint);
-    hint = make_label(s_screen, PASSPORT_TR("配网完成后会自动开始播放", "配網完成後會自動開始播放"), 12, 291, 216, UI_TEXT);
+    hint = make_label(s_screen, PASSPORT_TR("Starts playing once online", "Starts playing once online"), 12, 291, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -981,7 +981,7 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     s_settings_row_count = 0;
 
     if (page == RadioSettingsPage::Volume) {
-        lv_obj_t *title = make_label(s_screen, "音量", 12, 16, 216, kText,
+        lv_obj_t *title = make_label(s_screen, "Volume", 12, 16, 216, kText,
                                      &buddy_font_16);
         set_centered(title);
         s_volume_value = make_label(s_screen, "55%", 12, 84, 216, kAmber,
@@ -996,7 +996,7 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
         lv_obj_set_style_radius(s_volume_bar, 0, LV_PART_MAIN);
         lv_obj_set_style_radius(s_volume_bar, 0, LV_PART_INDICATOR);
         make_taskbar(s_screen);
-        lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("上下调节  确定返回", "上下調整  確定返回"),
+        lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("UP/DN Adjust  OK Back", "UP/DN Adjust  OK Back"),
                                     12, 291, 216, UI_TEXT);
         set_centered(hint);
         apply_volume();
@@ -1004,37 +1004,37 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     }
 
     static constexpr const char *kMenuItems[] = {
-        "音量", PASSPORT_TR("城市电台", "城市電台"), PASSPORT_TR("定时播放", "定時播放"), PASSPORT_TR("屏幕设置", "螢幕設定"), PASSPORT_TR("网络设置", "網路設定"), PASSPORT_TR("蓝牙", "藍牙"), "返回",
+        "Volume", PASSPORT_TR("City Radio", "City Radio"), PASSPORT_TR("Sleep Timer", "Sleep Timer"), PASSPORT_TR("Display", "Display"), PASSPORT_TR("Network", "Network"), PASSPORT_TR("Bluetooth", "Bluetooth"), "Back",
     };
     static constexpr const char *kCityItems[] = {
-        PASSPORT_TR("自动定位", "自動定位"), "北京", "上海", "广州", "深圳", "长沙", "杭州", "成都",
+        PASSPORT_TR("Auto", "Auto"), "Beijing", "Shanghai", "Guangzhou", "Shenzhen", "Changsha", "Hangzhou", "Chengdu",
     };
     static constexpr const char *kSleepTimerItems[] = {
-        PASSPORT_TR("无定时", "無定時"), PASSPORT_TR("15 分钟", "15 分鐘"), PASSPORT_TR("30 分钟", "30 分鐘"), PASSPORT_TR("60 分钟", "60 分鐘"), PASSPORT_TR("90 分钟", "90 分鐘"), "返回",
+        PASSPORT_TR("Off", "Off"), PASSPORT_TR("15 min", "15 min"), PASSPORT_TR("30 min", "30 min"), PASSPORT_TR("60 min", "60 min"), PASSPORT_TR("90 min", "90 min"), "Back",
     };
     char brightness_item[32];
     char timeout_item[48];
-    std::snprintf(brightness_item, sizeof(brightness_item), "亮度 %u%%",
+    std::snprintf(brightness_item, sizeof(brightness_item), "Bright %u%%",
                   static_cast<unsigned>(radio_display_brightness()));
     const uint16_t timeout = radio_display_timeout_seconds();
     if (!timeout) {
-        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("自动熄屏 关闭", "自動休眠 關閉"));
+        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("Screen off: Never", "Screen off: Never"));
     } else if (timeout < 60) {
-        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("自动熄屏 %u 秒", "自動休眠 %u 秒"),
+        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("Screen off: %u s", "Screen off: %u s"),
                       static_cast<unsigned>(timeout));
     } else {
-        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("自动熄屏 %u 分钟", "自動休眠 %u 分鐘"),
+        std::snprintf(timeout_item, sizeof(timeout_item), PASSPORT_TR("Screen off: %u min", "Screen off: %u min"),
                       static_cast<unsigned>(timeout / 60));
     }
-    const char *display_items[] = {brightness_item, timeout_item, "返回"};
+    const char *display_items[] = {brightness_item, timeout_item, "Back"};
     static constexpr const char *kWifiMenuItems[] = {
-        PASSPORT_TR("连接新网络", "連接新網路"), PASSPORT_TR("已存网络", "已存網路"), "返回",
+        PASSPORT_TR("Add Wi-Fi", "Add Wi-Fi"), PASSPORT_TR("Saved Wi-Fi", "Saved Wi-Fi"), "Back",
     };
 
     const char *const *items = nullptr;
     std::size_t item_count = 0;
-    const char *title_text = PASSPORT_TR("设置", "設定");
-    const char *hint_text = PASSPORT_TR("上下选择  确定进入", "上下選擇  確定進入");
+    const char *title_text = PASSPORT_TR("Settings", "Settings");
+    const char *hint_text = PASSPORT_TR("UP/DN Move  OK Open", "UP/DN Move  OK Open");
     switch (page) {
         case RadioSettingsPage::Menu:
             items = kMenuItems;
@@ -1043,26 +1043,26 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
         case RadioSettingsPage::City:
             items = kCityItems;
             item_count = sizeof(kCityItems) / sizeof(kCityItems[0]);
-            title_text = PASSPORT_TR("城市电台", "城市電台");
-            hint_text = PASSPORT_TR("确定选择  长按返回", "確定選擇  長按返回");
+            title_text = PASSPORT_TR("City Radio", "City Radio");
+            hint_text = PASSPORT_TR("OK Select  Hold Back", "OK Select  Hold Back");
             break;
         case RadioSettingsPage::SleepTimer:
             items = kSleepTimerItems;
             item_count = sizeof(kSleepTimerItems) / sizeof(kSleepTimerItems[0]);
-            title_text = PASSPORT_TR("定时播放", "定時播放");
-            hint_text = PASSPORT_TR("确定开始  长按返回", "確定開始  長按返回");
+            title_text = PASSPORT_TR("Sleep Timer", "Sleep Timer");
+            hint_text = PASSPORT_TR("OK Start  Hold Back", "OK Start  Hold Back");
             break;
         case RadioSettingsPage::Display:
             items = display_items;
             item_count = sizeof(display_items) / sizeof(display_items[0]);
-            title_text = PASSPORT_TR("屏幕设置", "螢幕設定");
-            hint_text = PASSPORT_TR("确定切换  长按返回", "確定切換  長按返回");
+            title_text = PASSPORT_TR("Display", "Display");
+            hint_text = PASSPORT_TR("OK Toggle  Hold Back", "OK Toggle  Hold Back");
             break;
         case RadioSettingsPage::WifiMenu:
             items = kWifiMenuItems;
             item_count = sizeof(kWifiMenuItems) / sizeof(kWifiMenuItems[0]);
-            title_text = PASSPORT_TR("网络设置", "網路設定");
-            hint_text = PASSPORT_TR("确定进入  长按返回", "確定進入  長按返回");
+            title_text = PASSPORT_TR("Network", "Network");
+            hint_text = PASSPORT_TR("OK Open  Hold Back", "OK Open  Hold Back");
             break;
         default:
             return;
@@ -1102,11 +1102,11 @@ void build_saved_wifi(const char *const *ssids, std::size_t count,
     const std::size_t total = count + 1;
     selected = std::min(selected, total - 1);
 
-    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("已存网络", "已存網路"), 12, 12, 216, kText,
+    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("Saved Wi-Fi", "Saved Wi-Fi"), 12, 12, 216, kText,
                                  &buddy_font_16);
     set_centered(title);
     lv_obj_t *state = make_label(s_screen,
-                                  count ? PASSPORT_TR("上下选择  确定设置", "上下選擇  確定設定") : PASSPORT_TR("无保存网络", "無已存網路"),
+                                  count ? PASSPORT_TR("UP/DN Move  OK Set", "UP/DN Move  OK Set") : PASSPORT_TR("No saved Wi-Fi", "No saved Wi-Fi"),
                                  12, 40, 216, count ? kMuted : kAmber);
     set_centered(state);
 
@@ -1122,14 +1122,14 @@ void build_saved_wifi(const char *const *ssids, std::size_t count,
         s_settings_rows[row] = make_box(s_screen, 18, y, 204, 29,
                                         active ? kAmberSoft : kPanel, 5);
         ui_pixel_set_selected(s_settings_rows[row], active, true);
-        const char *text = index < count ? ssids[index] : "返回";
+        const char *text = index < count ? ssids[index] : "Back";
         s_settings_labels[row] = make_label(
             s_settings_rows[row], passport::ssid_display(text, &buddy_font_16).c_str(), 8, 6, 188, active ? UI_AMBER : kMuted,
             index < count ? ssid_font(text) : &buddy_font_16);
         set_centered(s_settings_labels[row]);
     }
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("Hold OK Back", "Hold OK Back"), 12, 291, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -1138,13 +1138,13 @@ void build_wifi_action(const char *ssid, std::size_t selected) {
     s_settings_page = RadioSettingsPage::WifiAction;
     s_settings_selected = selected % 3;
     s_settings_row_count = 3;
-    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("网络设置", "網路設定"), 12, 13, 216, kText,
+    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("Network", "Network"), 12, 13, 216, kText,
                                  &buddy_font_16);
     set_centered(title);
     lv_obj_t *network = make_label(s_screen, passport::ssid_display(ssid ? ssid : "WIFI", &buddy_font_16).c_str(), 12, 45, 216,
                                    kAmber, ssid_font(ssid));
     set_centered(network);
-    static constexpr const char *kItems[] = {PASSPORT_TR("设为首选", "設為首選"), PASSPORT_TR("删除网络", "刪除網路"), "返回"};
+    static constexpr const char *kItems[] = {PASSPORT_TR("Set primary", "Set primary"), PASSPORT_TR("Forget", "Forget"), "Back"};
     for (std::size_t i = 0; i < 3; ++i) {
         const int y = 83 + static_cast<int>(i) * 55;
         s_settings_rows[i] = make_box(s_screen, 24, y, 192, 42, kPanel, 7);
@@ -1154,7 +1154,7 @@ void build_wifi_action(const char *ssid, std::size_t selected) {
     }
     apply_settings_selection();
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("Hold OK Back", "Hold OK Back"), 12, 291, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -1163,16 +1163,16 @@ void build_wifi_delete_confirm(const char *ssid, std::size_t selected) {
     s_settings_page = RadioSettingsPage::WifiDeleteConfirm;
     s_settings_selected = selected % 2;
     s_settings_row_count = 2;
-    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("确认删除", "確認刪除"), 12, 18, 216, kText,
+    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("Forget Wi-Fi", "Forget Wi-Fi"), 12, 18, 216, kText,
                                  &buddy_font_16);
     set_centered(title);
     lv_obj_t *network = make_label(s_screen, passport::ssid_display(ssid ? ssid : "WIFI", &buddy_font_16).c_str(), 12, 55, 216,
                                    kAmber, ssid_font(ssid));
     set_centered(network);
-    lv_obj_t *warning = make_label(s_screen, PASSPORT_TR("删除后无法自动连接", "刪除後無法自動連線"), 12, 88, 216,
+    lv_obj_t *warning = make_label(s_screen, PASSPORT_TR("Won't auto-join", "Won't auto-join"), 12, 88, 216,
                                    kMuted);
     set_centered(warning);
-    static constexpr const char *kItems[] = {"返回", PASSPORT_TR("确认删除", "確認刪除")};
+    static constexpr const char *kItems[] = {"Back", PASSPORT_TR("Forget Wi-Fi", "Forget Wi-Fi")};
     for (std::size_t i = 0; i < 2; ++i) {
         const int y = 132 + static_cast<int>(i) * 61;
         s_settings_rows[i] = make_box(s_screen, 24, y, 192, 45, kPanel, 7);
@@ -1185,27 +1185,27 @@ void build_wifi_delete_confirm(const char *ssid, std::size_t selected) {
 
 void build_easter_egg(const char *message) {
     reset_transient_objects(Page::EasterEgg);
-    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("蓝牙", "藍牙"), 12, 12, 216, kAmber,
+    lv_obj_t *title = make_label(s_screen, PASSPORT_TR("Bluetooth", "Bluetooth"), 12, 12, 216, kAmber,
                                  &buddy_font_16);
     set_centered(title);
-    s_easter_message = make_label(s_screen, message ? message : PASSPORT_TR("正在加载彩蛋", "正在載入彩蛋"),
+    s_easter_message = make_label(s_screen, message ? message : PASSPORT_TR("Loading...", "Loading..."),
                                   12, 146, 216, kText);
     set_centered(s_easter_message);
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("确定返回", "確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("OK Back", "OK Back"), 12, 291, 216, UI_TEXT);
     set_centered(hint);
 }
 
 void update_wifi_list(const WifiNetworkView *networks, std::size_t count,
                       std::size_t selected, bool scanning, bool can_cancel) {
-    const char *state_text = scanning ? PASSPORT_TR("正在寻找网络", "正在尋找網路") :
-                             count ? PASSPORT_TR("选择网络后输入密码", "選擇網路後輸入密碼") : PASSPORT_TR("未找到网络 · 确定重试", "找不到網路 · 確定重試");
+    const char *state_text = scanning ? PASSPORT_TR("Scanning Wi-Fi...", "Scanning Wi-Fi...") :
+                             count ? PASSPORT_TR("Select network", "Select network") : PASSPORT_TR("None found · OK Retry", "None found · OK Retry");
     lv_label_set_text(s_wifi_state, state_text);
     lv_obj_set_style_text_color(s_wifi_state,
                                 lv_color_hex(scanning ? kAmber : kMuted), 0);
     if (s_wifi_list_hint) {
         lv_label_set_text(s_wifi_list_hint,
-                          can_cancel ? PASSPORT_TR("上下选择 · 长按确定返回", "上下選擇 · 長按確定返回") : PASSPORT_TR("上下选择 · 确定连接", "上下選擇 · 確定連線"));
+                          can_cancel ? PASSPORT_TR("UP/DN Move · Hold Back", "UP/DN Move · Hold Back") : PASSPORT_TR("UP/DN Move · OK Join", "UP/DN Move · OK Join"));
     }
 
     const std::size_t first = count <= kWifiVisibleRows
@@ -1253,7 +1253,7 @@ void build_wifi_list(const WifiNetworkView *networks, std::size_t count,
     reset_transient_objects(Page::WifiList);
     // The compact UI font contains the complete setup vocabulary. The larger
     // station-title font intentionally contains only station-name glyphs.
-    make_label(s_screen, PASSPORT_TR("无线网络", "無線網路"), 12, 12, 216, kText, &ui_font_20);
+    make_label(s_screen, PASSPORT_TR("Wi-Fi", "Wi-Fi"), 12, 12, 216, kText, &ui_font_20);
     s_wifi_state = make_label(s_screen, "", 12, 42, 216, kMuted);
     set_centered(s_wifi_state);
 
@@ -1274,8 +1274,8 @@ void build_wifi_list(const WifiNetworkView *networks, std::size_t count,
     s_wifi_list_hint = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
     set_centered(s_wifi_list_hint);
     char portal[96];
-    if (setup_ap_ssid && setup_ap_ssid[0]) std::snprintf(portal, sizeof(portal), PASSPORT_TR("手机连 %s", "手機連 %s"), setup_ap_ssid);
-    else std::snprintf(portal, sizeof(portal), PASSPORT_TR("长按下重新搜索", "長按下重新搜尋"));  // long OK returns
+    if (setup_ap_ssid && setup_ap_ssid[0]) std::snprintf(portal, sizeof(portal), PASSPORT_TR("Phone: %s", "Phone: %s"), setup_ap_ssid);
+    else std::snprintf(portal, sizeof(portal), PASSPORT_TR("Hold DN: rescan", "Hold DN: rescan"));  // long OK returns
     lv_obj_t *hint = make_label(s_screen, portal, 12, 300, 216, UI_MUTED,
                                 &buddy_font_16);
     set_centered(hint);
@@ -1286,14 +1286,14 @@ struct WifiKeyText { const char *cap, *hint; };
 // Null hint: an ordinary character that types itself.
 WifiKeyText wifi_key_text(WifiKeyboardPage page, const char *key) {
     const bool letters = page == WifiKeyboardPage::Lower || page == WifiKeyboardPage::Upper;
-    if (!std::strcmp(key, " ")) return {PASSPORT_TR("空格", "空格"), PASSPORT_TR("确定输入空格", "確定輸入空格")};
-    if (!std::strcmp(key, "GO")) return {PASSPORT_TR("连接", "連線"), PASSPORT_TR("确定连接网络", "確定連接網路")};
-    if (!std::strcmp(key, "DEL")) return {PASSPORT_TR("删除", "刪除"), PASSPORT_TR("确定删除一位", "確定刪除一位")};
-    if (!std::strcmp(key, "ABC")) return {PASSPORT_TR("大写", "大寫"), PASSPORT_TR("确定切换大写字母", "確定切換大寫字母")};
-    if (!std::strcmp(key, "abc")) return {letters ? PASSPORT_TR("小写", "小寫") : PASSPORT_TR("字母", "字母"),
-                                          PASSPORT_TR("确定切换小写字母", "確定切換小寫字母")};
-    if (!std::strcmp(key, "123")) return {PASSPORT_TR("数字", "數字"), PASSPORT_TR("确定切换数字符号", "確定切換數字符號")};
-    if (!std::strcmp(key, "#+=")) return {PASSPORT_TR("符号", "符號"), PASSPORT_TR("确定查看更多符号", "確定查看更多符號")};
+    if (!std::strcmp(key, " ")) return {PASSPORT_TR("Space", "Space"), PASSPORT_TR("OK: space", "OK: space")};
+    if (!std::strcmp(key, "GO")) return {PASSPORT_TR("Join", "Join"), PASSPORT_TR("OK: join Wi-Fi", "OK: join Wi-Fi")};
+    if (!std::strcmp(key, "DEL")) return {PASSPORT_TR("Del", "Del"), PASSPORT_TR("OK: delete char", "OK: delete char")};
+    if (!std::strcmp(key, "ABC")) return {PASSPORT_TR("ABC", "ABC"), PASSPORT_TR("OK: uppercase", "OK: uppercase")};
+    if (!std::strcmp(key, "abc")) return {letters ? PASSPORT_TR("abc", "abc") : PASSPORT_TR("Letters", "Letters"),
+                                          PASSPORT_TR("OK: lowercase", "OK: lowercase")};
+    if (!std::strcmp(key, "123")) return {PASSPORT_TR("123", "123"), PASSPORT_TR("OK: numbers", "OK: numbers")};
+    if (!std::strcmp(key, "#+=")) return {PASSPORT_TR("#+=", "#+="), PASSPORT_TR("OK: symbols", "OK: symbols")};
     return {key, nullptr};
 }
 
@@ -1328,7 +1328,7 @@ void update_wifi_keyboard(const char *ssid, const char *password, std::size_t pa
 
     char masked[21];
     passport::wifi_keyboard::mask(masked, password, password_length);
-    lv_label_set_text(s_wifi_password_mask, password_length ? masked : PASSPORT_TR("输入密码", "輸入密碼"));
+    lv_label_set_text(s_wifi_password_mask, password_length ? masked : PASSPORT_TR("Password", "Password"));
     lv_obj_set_style_text_color(s_wifi_password_mask,
                                 lv_color_hex(password_length ? kText : kMuted), 0);
 
@@ -1355,9 +1355,9 @@ void update_wifi_keyboard(const char *ssid, const char *password, std::size_t pa
     char navigation[112];
     const char *selected_key = radio_ui_wifi_key(page, selected);
     const char *action = !password_length && !std::strcmp(selected_key, "DEL")
-        ? PASSPORT_TR("还没有输入密码", "還沒有輸入密碼") : wifi_key_text(page, selected_key).hint;
+        ? PASSPORT_TR("Enter password", "Enter password") : wifi_key_text(page, selected_key).hint;
     if (action) std::snprintf(navigation, sizeof(navigation), "%s", action);
-    else std::snprintf(navigation, sizeof(navigation), PASSPORT_TR("确定输入 %s · 已输 %u 位", "確定輸入 %s · 已輸 %u 字元"),
+    else std::snprintf(navigation, sizeof(navigation), PASSPORT_TR("OK: %s · %u chars", "OK: %s · %u chars"),
                        selected_key, (unsigned)password_length);
     lv_label_set_text(s_wifi_keyboard_status,
                       status && status[0] ? status : navigation);
@@ -1369,13 +1369,13 @@ void build_wifi_keyboard(const char *ssid, const char *password, std::size_t pas
                          WifiKeyboardPage page, std::size_t selected,
                          const char *status) {
     reset_transient_objects(Page::WifiKeyboard);
-    make_label(s_screen, PASSPORT_TR("输入密码", "輸入密碼"), 12, 10, 216, kText, &ui_font_20);
+    make_label(s_screen, PASSPORT_TR("Password", "Password"), 12, 10, 216, kText, &ui_font_20);
     s_wifi_keyboard_network = make_label(s_screen, "", 12, 39, 216, kAmber,
                                           &buddy_font_16);
     set_centered(s_wifi_keyboard_network);
 
     lv_obj_t *password_box = make_box(s_screen, 18, 66, 204, 34, kPanel, 6);
-    s_wifi_password_mask = make_label(password_box, PASSPORT_TR("输入密码", "輸入密碼"), 8, 8, 188, kMuted,
+    s_wifi_password_mask = make_label(password_box, PASSPORT_TR("Password", "Password"), 8, 8, 188, kMuted,
                                       &buddy_font_16);
     set_centered(s_wifi_password_mask);
 
@@ -1392,21 +1392,21 @@ void build_wifi_keyboard(const char *ssid, const char *password, std::size_t pas
     make_taskbar(s_screen);
     s_wifi_keyboard_status = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
     set_centered(s_wifi_keyboard_status);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("按住快移 · 长按确定返回", "按住快移 · 長按確定返回"), 12, 300, 216, UI_MUTED);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("Hold move · Hold Back", "Hold move · Hold Back"), 12, 300, 216, UI_MUTED);
     set_centered(hint);
     update_wifi_keyboard(ssid, password, password_length, page, selected, status);
 }
 
 void build_wifi_connecting(const char *ssid, const char *detail, bool success = false) {
     reset_transient_objects(Page::WifiConnecting);
-    make_label(s_screen, success ? PASSPORT_TR("无线网络已连接", "無線網路已連線") : PASSPORT_TR("正在连接无线网络", "正在連線無線網路"), 12, 37, 216, kText,
+    make_label(s_screen, success ? PASSPORT_TR("Wi-Fi Connected", "Wi-Fi Connected") : PASSPORT_TR("Connecting Wi-Fi", "Connecting Wi-Fi"), 12, 37, 216, kText,
                &buddy_font_16);
     lv_obj_t *network = make_label(s_screen, passport::ssid_display(ssid ? ssid : "WIFI", &buddy_font_16).c_str(), 12, 102, 216,
                                    kAmber, ssid_font(ssid));
     set_centered(network);
     s_pair_dot = make_box(s_screen, 108, 151, 24, 24, kAmber, LV_RADIUS_CIRCLE);
     if (success) lv_obj_add_flag(s_pair_dot, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *message = make_label(s_screen, detail ? detail : PASSPORT_TR("正在连接", "正在連線"),
+    lv_obj_t *message = make_label(s_screen, detail ? detail : PASSPORT_TR("Connecting...", "Connecting..."),
                                    12, 205, 216, kMuted);
     set_centered(message);
 }
@@ -1415,8 +1415,8 @@ void apply_phone() {
     if (!s_phone_status || !s_phone_station) return;
     ui_pixel_label_set_text(s_phone_station, s_station_name_text);
     const bool on = phone_relay::connected();
-    ui_pixel_label_set_text(s_phone_status, on ? PASSPORT_TR("手机已连接", "手機已連線")
-                                               : PASSPORT_TR("等待手机连接", "等待手機連線"));
+    ui_pixel_label_set_text(s_phone_status, on ? PASSPORT_TR("Phone connected", "Phone connected")
+                                               : PASSPORT_TR("Waiting for phone", "Waiting for phone"));
     ui_pixel_text_color(s_phone_status, on ? kGreen : UI_TEXT_DIM);
 }
 
@@ -1424,7 +1424,7 @@ void build_phone(const char *url) {
     reset_transient_objects(Page::Phone);
     s_main_group = make_box(s_screen, 0, 0, 240, 320, kBackground);
     ui_pixel_top_bar(s_main_group);
-    make_label(s_main_group, PASSPORT_TR("手机耳机播放", "手機耳機播放"), 42, 3, 156, UI_TEXT, &buddy_font_16);
+    make_label(s_main_group, PASSPORT_TR("Phone Audio", "Phone Audio"), 42, 3, 156, UI_TEXT, &buddy_font_16);
     s_phone_station = make_label(s_main_group, "", 12, 34, 216, kText);
     lv_obj_set_height(s_phone_station, 20);
     set_centered(s_phone_station);
@@ -1438,12 +1438,12 @@ void build_phone(const char *url) {
     lv_qrcode_update(qr, url, std::strlen(url));
     lv_obj_t *address = make_label(s_main_group, url, 12, 204, 216, kText, &lv_font_montserrat_14);
     set_centered(address);
-    lv_obj_t *hint = make_label(s_main_group, PASSPORT_TR("手机连同一网络后扫码", "手機連同一網路後掃碼"), 12, 224, 216, UI_TEXT_DIM);
+    lv_obj_t *hint = make_label(s_main_group, PASSPORT_TR("Scan on same Wi-Fi", "Scan on same Wi-Fi"), 12, 224, 216, UI_TEXT_DIM);
     set_centered(hint);
     s_phone_status = make_label(s_main_group, "", 12, 246, 216, UI_TEXT_DIM);
     set_centered(s_phone_status);
-    ui_pixel_footer(s_main_group, PASSPORT_TR("上下换台 · 确定返回", "上下換台 · 確定返回"),
-                    PASSPORT_TR("长按上键切回喇叭", "長按上鍵切回喇叭"), &buddy_font_16);
+    ui_pixel_footer(s_main_group, PASSPORT_TR("UP/DN Tune · OK Back", "UP/DN Tune · OK Back"),
+                    PASSPORT_TR("Hold UP: speaker", "Hold UP: speaker"), &buddy_font_16);
     apply_phone();
 }
 
@@ -1548,8 +1548,8 @@ void radio_ui_show_library(const radio_library::View &view) {
             lv_obj_set_height(label, 21);
             s_settings_labels[i] = label;
         }
-        hint = soft ? ui_soft_footer(parent, "", PASSPORT_TR("长按确定返回", "長按確定返回"))
-                    : ui_pixel_footer(parent, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
+        hint = soft ? ui_soft_footer(parent, "", PASSPORT_TR("Hold OK Back", "Hold OK Back"))
+                    : ui_pixel_footer(parent, "", PASSPORT_TR("Hold OK Back", "Hold OK Back"), &buddy_font_16);
     }
     ui_pixel_label_set_text(title, view.title);
     ui_pixel_label_set_text(counter, view.counter);
@@ -1650,7 +1650,7 @@ const char *radio_ui_wifi_key(WifiKeyboardPage page, std::size_t index) {
 
 void radio_ui_show_wifi_success(const char *ssid) {
     if (!s_screen || !bsp_lvgl_lock(500)) return;
-    build_wifi_connecting(ssid, PASSPORT_TR("连接成功 · 确定返回", "連線成功 · 確定返回"), true);
+    build_wifi_connecting(ssid, PASSPORT_TR("Connected · OK Back", "Connected · OK Back"), true);
     lv_screen_load(s_screen);
     if (s_ui_timer) lv_timer_pause(s_ui_timer);
     bsp_lvgl_unlock();
@@ -1751,7 +1751,7 @@ void radio_ui_show_wifi_delete_confirm(const char *ssid, std::size_t selected) {
 void radio_ui_show_easter_egg(const char *message) {
     if (!s_screen || !bsp_lvgl_lock(500)) return;
     if (s_page == Page::EasterEgg && s_easter_message) {
-        lv_label_set_text(s_easter_message, message ? message : PASSPORT_TR("正在加载彩蛋", "正在載入彩蛋"));
+        lv_label_set_text(s_easter_message, message ? message : PASSPORT_TR("Loading...", "Loading..."));
         lv_obj_remove_flag(s_easter_message, LV_OBJ_FLAG_HIDDEN);
     } else {
         build_easter_egg(message);

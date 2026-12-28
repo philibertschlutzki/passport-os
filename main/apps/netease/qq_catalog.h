@@ -9,10 +9,10 @@ namespace qq_catalog {
 
 // Errors that only a new login fixes: "retry" would fail again, so the
 // message page offers the QR login instead.
-inline constexpr char kLoginRequired[] = PASSPORT_TR("请先扫码登录", "請先掃碼登入");
-inline constexpr char kLoginExpired[] = PASSPORT_TR("登录已过期，请重新扫码", "登入已過期，請重新掃碼");
+inline constexpr char kLoginRequired[] = PASSPORT_TR("Scan QR to login", "Scan QR to login");
+inline constexpr char kLoginExpired[] = PASSPORT_TR("Login expired, rescan", "Login expired, rescan");
 // The request never got an answer, as opposed to one the service refused.
-inline constexpr char kConnectFailed[] = PASSPORT_TR("连接 QQ 音乐失败，请重试", "連線 QQ 音樂失敗，請重試");
+inline constexpr char kConnectFailed[] = PASSPORT_TR("QQ Music failed. Retry", "QQ Music failed. Retry");
 inline bool needs_login(const char *error) {
     return error && (!std::strcmp(error, kLoginRequired) || !std::strcmp(error, kLoginExpired));
 }

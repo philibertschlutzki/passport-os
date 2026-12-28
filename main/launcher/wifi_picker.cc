@@ -44,7 +44,7 @@ void draw() {
         case Page::Keyboard:
             radio_ui_show_wifi_keyboard(p.ssid.c_str(), p.password.c_str(), p.password.size(), p.keyboard, p.selected, p.error); break;
         case Page::Connecting:
-            radio_ui_show_wifi_connecting(p.ssid.c_str(), PASSPORT_TR("正在连接，请稍等", "正在連線，請稍候")); break;
+            radio_ui_show_wifi_connecting(p.ssid.c_str(), PASSPORT_TR("Connecting, please wait", "Connecting, please wait")); break;
         case Page::Success:
             radio_ui_show_wifi_success(p.ssid.c_str()); break;
         case Page::Saved: {
@@ -96,7 +96,7 @@ void refresh_scan() {
     p.networks.clear();
     WifiNetworkView saved{};
     saved.rssi = -128;
-    std::snprintf(saved.ssid, sizeof(saved.ssid), "%s", PASSPORT_TR("已存网络", "已存網路"));
+    std::snprintf(saved.ssid, sizeof(saved.ssid), "%s", PASSPORT_TR("Saved Networks", "Saved Networks"));
     p.networks.push_back(saved);
     for (const auto &ap : aps) {
         if (!ap.ssid[0]) continue;
@@ -109,7 +109,7 @@ void refresh_scan() {
     }
     WifiNetworkView back{};
     back.rssi = -128;
-    std::snprintf(back.ssid, sizeof(back.ssid), "%s", "返回");
+    std::snprintf(back.ssid, sizeof(back.ssid), "%s", "Back");
     p.networks.push_back(back);
     p.selected = return_selected ? p.networks.size() - 1 : 0;
     if (!saved_selected && !return_selected) {
@@ -122,7 +122,7 @@ void refresh_scan() {
 
 void connect() {
     auto &p = *s_picker;
-    if (p.secure && p.password.size() < 8) { p.error = PASSPORT_TR("密码至少 8 位", "密碼至少 8 碼"); draw(); return; }
+    if (p.secure && p.password.size() < 8) { p.error = PASSPORT_TR("Min 8 characters", "Min 8 characters"); draw(); return; }
     p.page = Page::Connecting; p.result = 1; draw();
     if (xTaskCreate([](void *arg) {
         auto *p = static_cast<Picker *>(arg);
@@ -151,7 +151,7 @@ bool wifi_picker_open() {
             const int reason = WifiManager::GetInstance().LastConfigDisconnectReason();
             const bool wrong_password = reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT;
             p.error = wrong_password
-                ? PASSPORT_TR("密码错误，请修改", "密碼錯誤，請修改") : reason == WIFI_REASON_NO_AP_FOUND ? PASSPORT_TR("未找到网络，请重试", "找不到網路，請重試") : PASSPORT_TR("连接超时，请重试", "連線逾時，請重試");
+                ? PASSPORT_TR("Wrong password", "Wrong password") : reason == WIFI_REASON_NO_AP_FOUND ? PASSPORT_TR("Network not found", "Network not found") : PASSPORT_TR("Connection timed out", "Connection timed out");
             p.page = Page::Keyboard;
             // A wrong password needs editing; anything else only needs a retry.
             p.selected = keyboard::control(p.keyboard, wrong_password ? keyboard::Control::Delete : keyboard::Control::Connect);
@@ -226,7 +226,7 @@ void wifi_picker_key(uint8_t btn, app_btn_event_t event) {
                 }
             } else if (p.page == Page::Keyboard) {
                 const char *key = radio_ui_wifi_key(p.keyboard, p.selected);
-                if (std::strlen(key) == 1) { if (p.password.size() < 63) p.password += key; else p.error = PASSPORT_TR("密码最多 63 位", "密碼最多 63 碼"); }
+                if (std::strlen(key) == 1) { if (p.password.size() < 63) p.password += key; else p.error = PASSPORT_TR("Max 63 characters", "Max 63 characters"); }
                 else if (!std::strcmp(key, "DEL")) { if (!p.password.empty()) p.password.pop_back(); }
                 else if (!std::strcmp(key, "GO")) connect();
                 else {

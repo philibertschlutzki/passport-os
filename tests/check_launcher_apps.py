@@ -13,8 +13,8 @@ array=registry.split('const passport_app_t *s_apps[] = {',1)[1].split('};',1)[0]
 registered=re.findall(r'&g_(\w+)_app',array)
 
 LOCALES=(
-    ('zh-CN', 1, 'main/fonts/ui_font_20.c', 'main/fonts/buddy_font_16.c', '曜石工坊'),
-    ('zh-TW', 2, 'main/fonts/zh_tw/ui_font_20.c', 'main/fonts/zh_tw/buddy_font_16.c', '曜石工坊'),
+    ('zh-CN', 1, 'main/fonts/ui_font_20.c', 'main/fonts/buddy_font_16.c', 'Studio'),
+    ('zh-TW', 2, 'main/fonts/zh_tw/ui_font_20.c', 'main/fonts/zh_tw/buddy_font_16.c', 'Studio'),
 )
 
 for locale, idx, ui20_rel, buddy16_rel, studio_name in LOCALES:

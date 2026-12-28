@@ -267,7 +267,7 @@ unsigned theme_index() {
 
 const char *recommended_theme_name() {
     static constexpr const char *kNames[kThemes]{
-        PASSPORT_TR("访谈", "訪談"), "科技", "故事", PASSPORT_TR("商业", "商業"), PASSPORT_TR("电影", "電影"), PASSPORT_TR("历史", "歷史"), PASSPORT_TR("科学", "科學"), PASSPORT_TR("读书", "讀書")
+        PASSPORT_TR("Talks", "Talks"), "Tech", "Stories", PASSPORT_TR("Business", "Business"), PASSPORT_TR("Film", "Film"), PASSPORT_TR("History", "History"), PASSPORT_TR("Science", "Science"), PASSPORT_TR("Books", "Books")
     };
     return kNames[theme_index()];
 }

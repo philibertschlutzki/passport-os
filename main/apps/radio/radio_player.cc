@@ -371,7 +371,7 @@ StreamResult stream_to_phone(RadioSource &source, std::size_t station, uint32_t 
             report_playback(state, text);
         }
     } feed{source, radio_stream::IcyFilter(source.icy_interval()), station, generation, offset, RadioPlaybackState::Connecting};
-    feed.show(RadioPlaybackState::Buffering, PASSPORT_TR("正在缓冲", "正在緩衝"));
+    feed.show(RadioPlaybackState::Buffering, PASSPORT_TR("Buffering", "Buffering"));
     static constexpr uint8_t kSilent[kLevelCount] = {};
     if (!s_finite_stream) radio_ui_set_audio_levels(kSilent, kLevelCount);
     const auto played = phone_relay::play({
@@ -392,8 +392,8 @@ StreamResult stream_to_phone(RadioSource &source, std::size_t station, uint32_t 
             auto &feed = *static_cast<Feed *>(context);
             if (ms >= kHeardUs / 1000) s_heard_generation.store(feed.generation);
             if (s_finite_stream) s_episode_offset.store(feed.offset + bytes);
-            if (playing) feed.show(RadioPlaybackState::Playing, "正在播放");
-            else feed.show(RadioPlaybackState::Buffering, PASSPORT_TR("正在缓冲", "正在緩衝"));
+            if (playing) feed.show(RadioPlaybackState::Playing, "Playing");
+            else feed.show(RadioPlaybackState::Buffering, PASSPORT_TR("Buffering", "Buffering"));
         },
         &feed, s_finite_stream}, scratch);
     ESP_LOGI(kTag, "Phone session: end=%d ms=%u bytes=%u heard=%d free=%u", int(played.end), unsigned(played.ms),
@@ -411,7 +411,7 @@ StreamResult stream_station(std::size_t station, uint32_t generation, RadioSourc
     if (!request_still_current(generation, station)) return StreamResult::Failed;
     if (phone_relay::active() && !phone_relay::connected()) {
         ESP_LOGI(kTag, "Waiting for phone audio; speaker muted");
-        report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("等待手机连接", "等待手機連線"));
+        report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("Waiting for phone", "Waiting for phone"));
         struct Wait { uint32_t generation; std::size_t station; } wait{generation, station};
         if (!phone_relay::wait_phone([](void *context) {
                 const auto &w = *static_cast<Wait *>(context);
@@ -424,7 +424,7 @@ StreamResult stream_station(std::size_t station, uint32_t generation, RadioSourc
         ESP_LOGE(kTag, "Station %u has no stream URL", static_cast<unsigned>(station));
         return StreamResult::Failed;
     }
-    report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("正在连接电台", "正在連線電台"));
+    report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("Connecting...", "Connecting..."));
 
     struct Request { uint32_t generation; std::size_t station; std::atomic<bool> stop{false}; } request{generation, station};
     // Use the unused auxiliary tail rather than fragment AAC's large heap block.
@@ -517,7 +517,7 @@ StreamResult stream_station(std::size_t station, uint32_t generation, RadioSourc
             (unsigned)icy_interval,
             (unsigned)esp_get_free_heap_size());
 
-        report_playback(RadioPlaybackState::Buffering, PASSPORT_TR("正在缓冲", "正在緩衝"));
+        report_playback(RadioPlaybackState::Buffering, PASSPORT_TR("Buffering", "Buffering"));
         bool decode_failed = false;
         bool format_ready = false;
         bool showing_playing = false;
@@ -575,7 +575,7 @@ StreamResult stream_station(std::size_t station, uint32_t generation, RadioSourc
                 if (s_finite_stream) clear_episode_levels();
                 ++refills;
                 showing_playing = false;
-                report_playback(RadioPlaybackState::Buffering, PASSPORT_TR("正在缓冲", "正在緩衝"));
+                report_playback(RadioPlaybackState::Buffering, PASSPORT_TR("Buffering", "Buffering"));
                 continue;
             }
 
@@ -684,7 +684,7 @@ StreamResult stream_station(std::size_t station, uint32_t generation, RadioSourc
                             played_audio = true;
                             showing_playing = true;
                             playing_since = now;
-                            report_playback(RadioPlaybackState::Playing, "正在播放");
+                            report_playback(RadioPlaybackState::Playing, "Playing");
                         }
                     }
                 }
@@ -784,7 +784,7 @@ void player_task(void *) {
                 const bool wanted = s_finite_stream && s_wanted_playing.load(std::memory_order_acquire);
                 if (wanted || !s_finite_stream || s_episode_state.load() != RadioPlaybackState::Finished) {
                     report_playback(wanted ? RadioPlaybackState::Reconnecting : RadioPlaybackState::Stopped,
-                                    PASSPORT_TR("等待网络", "等待網路"));
+                                    PASSPORT_TR("Waiting for Wi-Fi", "Waiting for Wi-Fi"));
                 }
                 reported_no_network = true;
             }
@@ -795,7 +795,7 @@ void player_task(void *) {
 
         if (!s_wanted_playing.load(std::memory_order_acquire)) {
             if (!reported_paused && !s_finite_stream) {
-                report_playback(RadioPlaybackState::Stopped, PASSPORT_TR("已暂停", "已暫停"));
+                report_playback(RadioPlaybackState::Stopped, PASSPORT_TR("Paused", "Paused"));
                 reported_paused = true;
             }
             keep_modem_awake(false);
@@ -843,7 +843,7 @@ void player_task(void *) {
             ESP_LOGW(kTag, "Radio paused for memory; retrying station %u later",
                      static_cast<unsigned>(station));
             report_playback(RadioPlaybackState::Reconnecting,
-                                  PASSPORT_TR("内存不足，稍后重试", "記憶體不足，稍後重試"));
+                                  PASSPORT_TR("Low memory, retrying", "Low memory, retrying"));
             for (unsigned i = 0; i < 100 && request_still_current(generation, station); ++i) {
                 vTaskDelay(pdMS_TO_TICKS(100));
             }
@@ -858,7 +858,7 @@ void player_task(void *) {
             const bool brief = esp_timer_get_time() - stream_began_us < kBriefPlayUs;
             quick_drops = brief ? std::min<uint8_t>(quick_drops + 1, kMaxQuickDrops) : 0;
             report_playback(RadioPlaybackState::Reconnecting,
-                                  PASSPORT_TR("信号中断，正在重连", "訊號中斷，正在重連"));
+                                  PASSPORT_TR("Lost signal, retrying", "Lost signal, retrying"));
             const unsigned waits = played_reconnect_waits(quick_drops);
             for (unsigned i = 0; i < waits && request_still_current(generation, station); ++i) {
                 vTaskDelay(pdMS_TO_TICKS(100));
@@ -874,7 +874,7 @@ void player_task(void *) {
             ESP_LOGW(kTag, "Station %u unreachable, skipping to the next one",
                      static_cast<unsigned>(station));
             report_playback(RadioPlaybackState::Error,
-                                  PASSPORT_TR("电台无法播放 已换台", "電台無法播放 已換台"));
+                                  PASSPORT_TR("Unavailable, skipped", "Unavailable, skipped"));
             for (unsigned i = 0; i < 12 && !s_shutdown_requested.load(); ++i) {
                 vTaskDelay(pdMS_TO_TICKS(100));
             }
@@ -893,7 +893,7 @@ void player_task(void *) {
         // Still retrying on its own: show progress, not a dead end.
         const bool network_suspect = auto_skips >= kMaxAutoSkips;
         report_playback(RadioPlaybackState::Reconnecting,
-                              network_suspect ? PASSPORT_TR("网络无法访问电台，重试中", "網路無法存取電台，重試中") : PASSPORT_TR("连接失败，正在重试", "連線失敗，正在重試"));
+                              network_suspect ? PASSPORT_TR("No radio access, retry", "No radio access, retry") : PASSPORT_TR("Failed, retrying", "Failed, retrying"));
         for (unsigned i = 0; i < (network_suspect ? 60u : 25u) && request_still_current(generation, station); ++i) {
             vTaskDelay(pdMS_TO_TICKS(100));
         }
@@ -1085,7 +1085,7 @@ void radio_player_set_playing(bool playing) {
     s_wanted_playing.store(playing, std::memory_order_release);
     if (!playing) {
         if (s_finite_stream) clear_episode_levels();
-        report_playback(RadioPlaybackState::Stopped, PASSPORT_TR("已暂停", "已暫停"));
+        report_playback(RadioPlaybackState::Stopped, PASSPORT_TR("Paused", "Paused"));
     }
 }
 
@@ -1193,7 +1193,7 @@ void select_station(std::size_t index, bool remember) {
     if (remember) save_station(chosen);
     radio_ui_set_station(index, radio_player_station_count(), chosen);
     if (radio_player_is_playing()) {
-        report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("正在切换电台", "正在切換電台"));
+        report_playback(RadioPlaybackState::Connecting, PASSPORT_TR("Tuning...", "Tuning..."));
     }
 }
 

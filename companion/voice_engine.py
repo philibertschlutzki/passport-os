@@ -88,9 +88,9 @@ def resolve_key_spec(spec: str) -> list[tuple[str, int, int, bool]]:
     for i, part in enumerate(parts):
         name = _MOD_ALIASES.get(part, part)
         if name not in KEY_MAP:
-            raise ValueError(f"不支持的按键名称: {part}")
+            raise ValueError(f"Unsupported key name: {part}")
         if i < len(parts) - 1 and name not in _MOD_NAMES:
-            raise ValueError(f"组合键前缀 {part} 必须是修饰键")
+            raise ValueError(f"Combo prefix {part} must be a modifier key")
         out.append((name, *KEY_MAP[name]))
     return out
 
@@ -369,7 +369,7 @@ class _VirtualCableSink:
             try:
                 self._write_to_output(first_attempt)
             except Exception as exc:
-                self._error = f"无法连接 {self._substr}：{exc}"
+                self._error = f"Could not connect to {self._substr}: {exc}"
             finally:
                 self._ready = False
                 first_attempt.set()
@@ -380,7 +380,7 @@ class _VirtualCableSink:
         try:
             import sounddevice as sd
         except Exception as exc:
-            self._error = f"sounddevice 不可用: {exc}"
+            self._error = f"sounddevice unavailable: {exc}"
             return
 
         hostapi_priority = {
@@ -414,7 +414,7 @@ class _VirtualCableSink:
                 candidates.append((prio, idx, api_name, target_sr))
         candidates.sort(key=lambda item: (item[0], item[1]))
         if not candidates:
-            self._error = f"未找到 {self._substr} 虚拟声卡"
+            self._error = f"Virtual audio device {self._substr} not found"
             return
 
         for _prio, target_idx, api_name, target_sr in candidates:
@@ -602,10 +602,10 @@ class VoiceEngine:
             if self._sink:
                 self._sink.end_session()
             self._recent_events.appendleft({"time": time.strftime("%H:%M:%S"),
-                                            "text": f"{reason}（{self._duration_s:.1f}s）"})
+                                            "text": f"{reason} ({self._duration_s:.1f}s)"})
 
     def _disconnect(self) -> None:
-        self._finish_recording("语音连接已断开")
+        self._finish_recording("Voice connection lost")
         self._release_pc_key()
         self._device_addr = None
         self._last_rx_ts = self._last_audio_ts = 0.0
@@ -620,7 +620,7 @@ class VoiceEngine:
         if self._recording and now - max(self._last_audio_ts, self._rec_started_ts) >= LINK_TIMEOUT_SEC:
             peer = self._record_peer
             source, inject = self._record_source, self._owns_injection
-            self._finish_recording("收音超时")
+            self._finish_recording("Recording timed out")
             if peer and session is not None:
                 self._resume_capture = (peer, source, inject)
         if self._resume_capture and self._resume_capture[0][1] == VOICE_UDP_PORT:
@@ -649,7 +649,7 @@ class VoiceEngine:
         with self._lock:
             changed = {k for k, value in patch.items() if self._config.get(k) != value}
             if changed & {"hotkey_key", "hotkey_mode", "inject_enabled", "audio_device", "pc_ptt"}:
-                self._finish_recording("语音设置已切换")
+                self._finish_recording("Voice settings changed")
             if "voice_mode" in changed:
                 self._resume_capture = None
                 if self._owns_injection:
@@ -706,13 +706,13 @@ class VoiceEngine:
     def start_loopback_check(self, duration_sec: float = 5.0) -> dict[str, Any]:
         with self._lock:
             if self._loopback_active:
-                return {"ok": False, "error": "试音回放正在进行中"}
+                return {"ok": False, "error": "Mic test playback is already in progress"}
             if not self._enabled or not self._session or self._voice_session() is not self._session:
                 return {"ok": False, "error": "voice_pairing_required"}
             self._loopback_session = self._session
             self._loopback_active = True
             self._loopback_pcm = []
-            self._loopback_status = f"正在录制 {int(duration_sec)} 秒试音…"
+            self._loopback_status = f"Recording {int(duration_sec)} s mic test…"
 
         def _worker():
             time.sleep(duration_sec)
@@ -723,24 +723,24 @@ class VoiceEngine:
                 self._loopback_pcm.clear()
             if not samples:
                 with self._lock:
-                    self._loopback_status = "未收到设备声音，请确认设备在线后重试"
+                    self._loopback_status = "No audio received from device. Make sure the device is online and try again."
                 return
             _, dbfs = compute_pcm_bars(samples)
             # Kept in memory only; played as raw int16 so numpy is not required.
             pcm = struct.pack(f"<{len(samples)}h", *samples)
             secs = len(samples) / SAMPLE_RATE
             with self._lock:
-                self._loopback_status = f"试音完成：峰值 {dbfs} dBFS · 正在电脑回放 ({secs:.1f}s)"
+                self._loopback_status = f"Test complete: peak {dbfs} dBFS · Playing on PC ({secs:.1f}s)"
             try:
                 import sounddevice as sd
 
                 with sd.RawOutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16") as stream:
                     stream.write(pcm)
                 with self._lock:
-                    self._loopback_status = f"试音完成：峰值 {dbfs} dBFS · 已在电脑回放 ({secs:.1f}s)"
+                    self._loopback_status = f"Test complete: peak {dbfs} dBFS · Played on PC ({secs:.1f}s)"
             except Exception as exc:
                 with self._lock:
-                    self._loopback_status = f"试音完成：峰值 {dbfs} dBFS · 电脑回放失败：{exc}"
+                    self._loopback_status = f"Test complete: peak {dbfs} dBFS · PC playback failed: {exc}"
 
         threading.Thread(target=_worker, name="voice-loopback", daemon=True).start()
         return {"ok": True}
@@ -831,7 +831,7 @@ class VoiceEngine:
                         self._sock = sock
                     self._bind_error = ""
                 except OSError as exc:
-                    self._bind_error = f"UDP {VOICE_UDP_PORT} 端口被占用: {exc}"
+                    self._bind_error = f"UDP port {VOICE_UDP_PORT} is in use: {exc}"
                     time.sleep(2.0)
                     continue
 
@@ -970,18 +970,18 @@ class VoiceEngine:
                     inject_flag = bool(ev.get("inject", True))
                     source = str(ev.get("source") or "")
                     if source == "bg_mic":
-                        ev_text = "无线麦自动后台收音开始"
+                        ev_text = "Wireless mic background capture started"
                     elif source == "hw_ptt":
-                        ev_text = f"首页长按说话 ({self._config['hotkey_key']})"
+                        ev_text = f"Home hold-to-talk ({self._config['hotkey_key']})"
                     else:
-                        ev_text = f"设备开始录音 ({self._config['hotkey_key']} · {self._config['hotkey_mode']})"
+                        ev_text = f"Device started recording ({self._config['hotkey_key']} · {self._config['hotkey_mode']})"
                     with self._lock:
                         if not self._enabled:
                             continue
                         self._start_recording(peer_addr, source, inject_flag, ev_text)
                 elif etype == "voice.end":
                     with self._lock:
-                        self._finish_recording("语音结束")
+                        self._finish_recording("Voice ended")
                 elif etype == "status" and "drop" in ev:
                     with self._lock:
                         self._device_drops = int(ev.get("drop") or 0)
@@ -1013,7 +1013,7 @@ class VoiceEngine:
         # authenticated start can re-arm it while that capture is outstanding.
         if self._resume_capture and self._resume_capture[0] == peer_addr:
             _, source, inject = self._resume_capture
-            self._start_recording(peer_addr, source, inject, "收音已恢复")
+            self._start_recording(peer_addr, source, inject, "Capture resumed")
         if self._last_audio_ts and now - self._last_audio_ts > SESSION_GAP_SEC:
             self._begin_audio_session()  # voice.start lost or a new lease after a pause
         self._last_audio_ts = now

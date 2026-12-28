@@ -194,8 +194,8 @@ bool power_battery_tick(void) {
             bsp_display_set_master_brightness(battery_brightness(soc, bsp_display_get_master_brightness()));
             // Silent by user request (2026-11-21): on-screen notice and dimming only, no beep.
             // The notice card fits 10 glyphs per line (172 px of 16 px glyphs).
-            show_notice(critical ? PASSPORT_TR("电量低于 5%\n即将关机，请立即充电", "電量低於 5%\n即將關機，請立即充電")
-                                 : PASSPORT_TR("电量低于 10%\n已调暗屏幕，请充电", "電量低於 10%\n已調暗螢幕，請充電"), 4000);
+            show_notice(critical ? PASSPORT_TR("Battery <5%\nShutting down. Charge now", "Battery <5%\nShutting down. Charge now")
+                                 : PASSPORT_TR("Battery <10%\nScreen dimmed. Charge soon", "Battery <10%\nScreen dimmed. Charge soon"), 4000);
             return false;
         }
         case BATTERY_SHUTDOWN:
@@ -214,11 +214,11 @@ void power_hold(uint8_t stage) {
             break;
         case 1:
             s_hold_hint = true;
-            show_notice(PASSPORT_TR("继续按住关机\n松开取消", "繼續按住關機\n放開取消"), 0);
+            show_notice(PASSPORT_TR("Hold to power off\nRelease to cancel", "Hold to power off\nRelease to cancel"), 0);
             break;
         case 2:
-            power_off(PASSPORT_TR("已关机\n按住上键 1 秒开机", "已關機\n按住上鍵 1 秒開機"));
+            power_off(PASSPORT_TR("Powered off\nHold UP 1s to turn on", "Powered off\nHold UP 1s to turn on"));
         default:
-            power_off(PASSPORT_TR("电量耗尽，已关机\n充电后按住上键开机", "電量耗盡，已關機\n充電後按住上鍵開機"));
+            power_off(PASSPORT_TR("Battery empty\nCharge & hold UP to boot", "Battery empty\nCharge & hold UP to boot"));
     }
 }

@@ -63,9 +63,9 @@ void refresh() {
     lv_obj_set_pos(s_fraction, left + extent.x + 3, 113);
     lv_obj_set_y(s_time, font == &ui_digits_32 ? 98 : 111);
     set_text(s_time, time); set_text(s_fraction, hundredths);
-    set_text(s_status, s_watch.running ? PASSPORT_TR("正在计时", "正在計時") : (elapsed ? PASSPORT_TR("已暂停", "已暫停") : PASSPORT_TR("准备计时", "準備計時")));
-    set_text(s_primary, s_watch.running ? PASSPORT_TR("确定暂停 · 上键记段", "確定暫停 · 上鍵記段") : (elapsed ? PASSPORT_TR("确定继续 · 下键清零", "確定繼續 · 下鍵歸零") : PASSPORT_TR("确定开始计时", "確定開始計時")));
-    set_text(s_empty, s_watch.running ? PASSPORT_TR("还没有分段记录", "還沒有分段紀錄") : elapsed ? PASSPORT_TR("退出后保留计时", "離開後保留計時") : PASSPORT_TR("开始后可记录分段", "開始後可記錄分段"));
+    set_text(s_status, s_watch.running ? PASSPORT_TR("Running", "Running") : (elapsed ? PASSPORT_TR("Paused", "Paused") : PASSPORT_TR("Ready", "Ready")));
+    set_text(s_primary, s_watch.running ? PASSPORT_TR("OK pause · Up lap", "OK pause · Up lap") : (elapsed ? PASSPORT_TR("OK resume · Dn clear", "OK resume · Dn clear") : PASSPORT_TR("OK to start", "OK to start")));
+    set_text(s_empty, s_watch.running ? PASSPORT_TR("No laps yet", "No laps yet") : elapsed ? PASSPORT_TR("Keeps running on exit", "Keeps running on exit") : PASSPORT_TR("Start to record laps", "Start to record laps"));
     lv_obj_set_flag(s_empty, LV_OBJ_FLAG_HIDDEN, s_watch.lap_count > 0);
     lv_obj_set_flag(s_lap_caption, LV_OBJ_FLAG_HIDDEN, s_watch.lap_count == 0);
     ui_pixel_text_color(s_status, s_watch.running ? UI_ACCENT : UI_TEXT_DIM);
@@ -109,7 +109,7 @@ void start() {
     ui_pixel_background(s_screen);
     lv_obj_t *top = ui_pixel_top_bar(s_screen);
     ui_pixel_wifi_bars_create(top, UI_STATUS_WIFI_X, 18, s_wifi_bars);
-    lv_obj_t *name = ui_pixel_label(top, PASSPORT_TR("秒表", "碼錶"), &buddy_font_16, UI_TEXT);
+    lv_obj_t *name = ui_pixel_label(top, PASSPORT_TR("Stopwatch", "Stopwatch"), &buddy_font_16, UI_TEXT);
     lv_obj_align(name, LV_ALIGN_LEFT_MID, 42, 0);
     s_battery = ui_pixel_battery_create(top, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
     s_status = label("", &buddy_font_16, UI_ACCENT, 12, 50, 216, 24);
@@ -119,10 +119,10 @@ void start() {
     s_fraction = label("", &lv_font_montserrat_20, UI_TEXT_DIM, 172, 113, 52, 28);
     s_empty = label("", &buddy_font_16, UI_TEXT_DIM, 12, 188, 216, 24);
     lv_obj_set_style_text_align(s_empty, LV_TEXT_ALIGN_CENTER, 0);
-    s_lap_caption = label("最近三段", &buddy_font_16, UI_TEXT_DIM, 12, 156, 216, 22);
+    s_lap_caption = label("Last 3 laps", &buddy_font_16, UI_TEXT_DIM, 12, 156, 216, 22);
     for (int i = 0; i < STOPWATCH_LAPS; ++i)
         s_laps[i] = label("", &lv_font_montserrat_14, UI_TEXT, 12, 186 + 24 * i, 216, 20);
-    s_primary = ui_pixel_footer(s_screen, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
+    s_primary = ui_pixel_footer(s_screen, "", PASSPORT_TR("Hold OK back", "Hold OK back"), &buddy_font_16);
     s_time_font = &ui_digits_32;
     s_battery_updated_us = 0;
     refresh();
@@ -160,9 +160,9 @@ void stopwatch_import_state(const stopwatch_t &state) { s_watch = state; }
 
 extern const passport_app_t g_stopwatch_app = {
     .id = APP_ID_STOPWATCH,
-    .name = PASSPORT_TR("秒表", "碼錶"),
+    .name = PASSPORT_TR("Stopwatch", "Stopwatch"),
     .en_name = "STOPWATCH",
-    .desc = PASSPORT_TR("计时与最近三段记录\n退出后继续计时", "計時與最近三段紀錄\n離開後繼續計時"),
+    .desc = PASSPORT_TR("Timer & last 3 laps\nRuns in background", "Timer & last 3 laps\nRuns in background"),
     .tag = "TIMER",
     .theme_color = 0xDDB36C,
     .init = init,

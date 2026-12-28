@@ -101,12 +101,12 @@ bool system_overlay_mic_badge(bool active, bool hw_ptt) {
         s_mic_lbl = ui_pixel_label(s_mic_badge, "", &buddy_font_16, 0xFFFFFF);
     }
     if (s_mic_lbl) {
-        lv_label_set_text(s_mic_lbl, hw_ptt ? PASSPORT_TR("说话中 松开结束", "說話中 放開結束") : PASSPORT_TR("无线麦收音中", "無線麥收音中"));
+        lv_label_set_text(s_mic_lbl, hw_ptt ? PASSPORT_TR("Speaking - release to end", "Speaking - release to end") : PASSPORT_TR("Wireless mic active", "Wireless mic active"));
     }
     bsp_lvgl_unlock();
     return true;
 }
 
 extern "C" void passport_internet_notice(bool captive) {
-    system_overlay_show(captive ? PASSPORT_TR("该网络可能需网页登录", "該網路可能需網頁登入") : PASSPORT_TR("已连 Wi-Fi，外网未确认", "已連 Wi-Fi，外網未確認"), 5000);
+    system_overlay_show(captive ? PASSPORT_TR("Network may need login", "Network may need login") : PASSPORT_TR("Wi-Fi connected, no net", "Wi-Fi connected, no net"), 5000);
 }

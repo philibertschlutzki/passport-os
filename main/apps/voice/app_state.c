@@ -113,13 +113,13 @@ void app_state_reduce(app_state_t *s, const app_event_t *ev, uint64_t now, app_a
             s->link_up && s->pc_ready) {
             out[(*n)++] = (app_action_t){.type = APP_ACT_SEND_KEY_ACTION,
                 .u.key_action.action = APP_KEY_ENTER};
-            snprintf(s->toast, sizeof(s->toast), PASSPORT_TR("已发送回车", "已傳送 Enter"));
+            snprintf(s->toast, sizeof(s->toast), PASSPORT_TR("Sent Enter", "Sent Enter"));
             s->toast_until_ms = now + 1500;
         }
         break;
     case APP_EV_AUDIO_ERROR:
         end_voice(s, now, true, out, n);
-        snprintf(s->toast, sizeof(s->toast), PASSPORT_TR("麦克风异常，请重试", "麥克風異常，請重試"));
+        snprintf(s->toast, sizeof(s->toast), PASSPORT_TR("Mic error, retry", "Mic error, retry"));
         s->toast_until_ms = now + 4000;
         break;
     case APP_EV_AUDIO_DROP_START: s->net_busy = s->state == APP_ST_LISTENING; break;
@@ -140,7 +140,7 @@ void app_state_reduce(app_state_t *s, const app_event_t *ev, uint64_t now, app_a
             end_voice(s, now, false, out, n);
             // Like the device key, a PC hold needs a fresh press after the cap.
             s->pc_ptt_need_release = from_pc;
-            snprintf(s->toast, sizeof(s->toast), from_pc ? PASSPORT_TR("已暂停，请松开热键", "已暫停，請放開熱鍵") : PASSPORT_TR("已暂停，请松开上键", "已暫停，請放開上鍵"));
+            snprintf(s->toast, sizeof(s->toast), from_pc ? PASSPORT_TR("Paused, release hotkey", "Paused, release hotkey") : PASSPORT_TR("Paused, release Up", "Paused, release Up"));
             s->toast_until_ms = now + 4000;
         }
         break;

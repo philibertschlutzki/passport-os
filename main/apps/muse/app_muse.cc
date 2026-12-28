@@ -73,8 +73,8 @@ void show(unsigned index) {
     lv_image_set_src(photo, &pictures[index]);
     lv_obj_center(photo);
     char text[72];
-    snprintf(text, sizeof text, PASSPORT_TR("%u/%u  %s确定返回", "%u/%u  %s確定返回"), picture_count-index, picture_count,
-             picture_count > 1 ? PASSPORT_TR("上下切换  ", "上下切換  ") : "");
+    snprintf(text, sizeof text, PASSPORT_TR("%u/%u  %sOK back", "%u/%u  %sOK back"), picture_count-index, picture_count,
+             picture_count > 1 ? PASSPORT_TR("Up/Dn  ", "Up/Dn  ") : "");
     ui_pixel_label_set_text(hint, text);
     lv_obj_remove_flag(hint, LV_OBJ_FLAG_HIDDEN);
     hint_until = lv_tick_get() + 1800;
@@ -136,10 +136,10 @@ bool pairing_problem(const char *detail) {
 // Network errors never suggest pairing: it wipes the account link, and
 // pairing again away from home needs the phone and its Bluetooth.
 const char *error_action(const char *detail) {
-    if (pairing_problem(detail)) return PASSPORT_TR("长按下键重新配对", "長按下鍵重新配對");
-    if (std::strstr(detail, PASSPORT_TR("重启", "重啟"))) return PASSPORT_TR("请重启设备后再连接", "請重啟裝置後再連線");
-    if (std::strstr(detail, "返回") || std::strstr(detail, PASSPORT_TR("重新进入", "重新進入"))) return PASSPORT_TR("返回后重新打开 Muse", "返回後重新開啟 Muse");
-    return PASSPORT_TR("确定重试", "確定重試");
+    if (pairing_problem(detail)) return PASSPORT_TR("Hold Dn to re-pair", "Hold Dn to re-pair");
+    if (std::strstr(detail, PASSPORT_TR("重启", "重啟"))) return PASSPORT_TR("Reboot, then reconnect", "Reboot, then reconnect");
+    if (std::strstr(detail, "返回") || std::strstr(detail, PASSPORT_TR("重新进入", "重新進入"))) return PASSPORT_TR("Exit and reopen Muse", "Exit and reopen Muse");
+    return PASSPORT_TR("OK to retry", "OK to retry");
 }
 int avatar_frame(const passport_muse_snapshot_t &state, uint32_t now) {
     uint32_t age = now - s_stage_at;
@@ -169,28 +169,28 @@ void refresh() {
     bool changed = !s_started || state.stage != s_stage;
     if (changed) { s_stage = state.stage; s_stage_at = now; s_clock_at = now - 1000; s_level = 0; }
     ui_pixel_label_set_text(s_name, std::strcmp(state.name, "Muse") == 0 ? "" : state.name);
-    const char *status = PASSPORT_TR("连接你的 Muse", "連接你的 Muse"), *action = PASSPORT_TR("手机设置页添加 Muse", "手機設定頁新增 Muse"), *detail = PASSPORT_TR("在手机设置页填写 SDK Token", "在手機設定頁填寫 SDK Token");
+    const char *status = PASSPORT_TR("Connect Muse", "Connect Muse"), *action = PASSPORT_TR("Add Muse in phone app", "Add Muse in phone app"), *detail = PASSPORT_TR("Enter SDK Token in app", "Enter SDK Token in app");
     bool guidance = true;
     switch (state.stage) {
         case PASSPORT_MUSE_NEEDS_TOKEN: break;
-        case PASSPORT_MUSE_PAIRING: status = PASSPORT_TR("等待配对", "等待配對"); action = PASSPORT_TR("在手机添加设备", "在手機新增裝置"); break;
-        case PASSPORT_MUSE_CONFIRM: status = PASSPORT_TR("是你的手机吗", "是你的手機嗎"); detail = PASSPORT_TR("确认后即可连接 Muse", "確認後即可連線 Muse"); action = PASSPORT_TR("按确定键允许配对", "按確定鍵允許配對"); break;
-        case PASSPORT_MUSE_PHONE_SETUP: status = "就快好了"; detail = PASSPORT_TR("在手机完成联网设置", "在手機完成連網設定"); action = PASSPORT_TR("在手机继续操作", "在手機繼續操作"); break;
+        case PASSPORT_MUSE_PAIRING: status = PASSPORT_TR("Waiting to pair", "Waiting to pair"); action = PASSPORT_TR("Add device on phone", "Add device on phone"); break;
+        case PASSPORT_MUSE_CONFIRM: status = PASSPORT_TR("Is this your phone?", "Is this your phone?"); detail = PASSPORT_TR("Confirm to link Muse", "Confirm to link Muse"); action = PASSPORT_TR("OK to allow pairing", "OK to allow pairing"); break;
+        case PASSPORT_MUSE_PHONE_SETUP: status = "Almost ready"; detail = PASSPORT_TR("Finish Wi-Fi on phone", "Finish Wi-Fi on phone"); action = PASSPORT_TR("Continue on phone", "Continue on phone"); break;
         case PASSPORT_MUSE_CONNECTING:
-            status = PASSPORT_TR("正在连接", "正在連線"); action = PASSPORT_TR("正在连接你的 Muse", "正在連線你的 Muse"); guidance = false;
+            status = PASSPORT_TR("Connecting", "Connecting"); action = PASSPORT_TR("Connecting to Muse", "Connecting to Muse"); guidance = false;
             // Reconnect reasons ("内存不足，正在重连" ...) explain a long wait.
             detail = std::strcmp(state.detail, action) == 0 ? "" : state.detail; break;
         case PASSPORT_MUSE_READY:
-            status = PASSPORT_TR("我准备好了", "我準備好了"); action = PASSPORT_TR("按住上键说话 · 松开发送", "按住上鍵說話 · 放開傳送"); guidance = false;
+            status = PASSPORT_TR("Ready", "Ready"); action = PASSPORT_TR("Hold Up talk · Rel send", "Hold Up talk · Rel send"); guidance = false;
             // Keep notes such as "回复请到手机查看"; the default line repeats the action.
             detail = std::strcmp(state.detail, PASSPORT_TR("按住上键说话", "按住上鍵說話")) == 0 ? "" : state.detail; break;
-        case PASSPORT_MUSE_LISTENING: status = PASSPORT_TR("我在听", "我在聽"); action = PASSPORT_TR("松开上键发送", "放開上鍵傳送"); detail = ""; guidance = false; break;
-        case PASSPORT_MUSE_WORKING: status = "正在思考"; action = PASSPORT_TR("下键停止等待", "下鍵停止等待"); detail = ""; guidance = false; break;
-        case PASSPORT_MUSE_REPLY: status = PASSPORT_TR("收到回复", "收到回覆"); action = PASSPORT_TR("按住上键继续说话", "按住上鍵繼續說話"); detail = ""; guidance = false; break;
+        case PASSPORT_MUSE_LISTENING: status = PASSPORT_TR("Listening", "Listening"); action = PASSPORT_TR("Release Up to send", "Release Up to send"); detail = ""; guidance = false; break;
+        case PASSPORT_MUSE_WORKING: status = "Thinking"; action = PASSPORT_TR("Dn to stop waiting", "Dn to stop waiting"); detail = ""; guidance = false; break;
+        case PASSPORT_MUSE_REPLY: status = PASSPORT_TR("Reply", "Reply"); action = PASSPORT_TR("Hold Up to reply", "Hold Up to reply"); detail = ""; guidance = false; break;
         case PASSPORT_MUSE_ERROR:
-            status = state.turn_error ? PASSPORT_TR("这次没成功", "這次沒成功") : PASSPORT_TR("连接遇到问题", "連線遇到問題"); detail = state.detail;
-            action = (int32_t)(s_repair_armed_until - now) > 0 ? PASSPORT_TR("再次长按下键清除配对", "再次長按下鍵清除配對")
-                   : state.turn_error ? PASSPORT_TR("按住上键重试", "按住上鍵重試") : error_action(state.detail);
+            status = state.turn_error ? PASSPORT_TR("Turn failed", "Turn failed") : PASSPORT_TR("Connection error", "Connection error"); detail = state.detail;
+            action = (int32_t)(s_repair_armed_until - now) > 0 ? PASSPORT_TR("Hold Dn again to unpair", "Hold Dn again to unpair")
+                   : state.turn_error ? PASSPORT_TR("Hold Up to retry", "Hold Up to retry") : error_action(state.detail);
             break;
     }
     bool showing_reply = state.reply_is_answer && state.reply[0];
@@ -211,38 +211,38 @@ void refresh() {
     }
     char reply_status[64];
     if (showing_reply) {
-        const char *heading = state.stage == PASSPORT_MUSE_WORKING || state.stage == PASSPORT_MUSE_CONNECTING ? PASSPORT_TR("恢复同步", "恢復同步") :
-                              state.stage == PASSPORT_MUSE_ERROR ? PASSPORT_TR("同步中断", "同步中斷") : PASSPORT_TR("收到回复", "收到回覆");
+        const char *heading = state.stage == PASSPORT_MUSE_WORKING || state.stage == PASSPORT_MUSE_CONNECTING ? PASSPORT_TR("Resyncing", "Resyncing") :
+                              state.stage == PASSPORT_MUSE_ERROR ? PASSPORT_TR("Sync interrupted", "Sync interrupted") : PASSPORT_TR("Reply", "Reply");
         snprintf(reply_status, sizeof(reply_status), "%s %u/%u", heading, s_page_number, s_page_count);
         status = reply_status;
-        action = state.stage == PASSPORT_MUSE_ERROR ? PASSPORT_TR("确定重连 · 上键继续说话", "確定重連 · 上鍵繼續說話") :
-                 s_page_count > 1 ? PASSPORT_TR("确定翻页 · 上键继续说话", "確定翻頁 · 上鍵繼續說話") : PASSPORT_TR("按住上键继续说话", "按住上鍵繼續說話");
+        action = state.stage == PASSPORT_MUSE_ERROR ? PASSPORT_TR("OK retry · Up speak", "OK retry · Up speak") :
+                 s_page_count > 1 ? PASSPORT_TR("OK page · Up speak", "OK page · Up speak") : PASSPORT_TR("Hold Up to reply", "Hold Up to reply");
     }
     char pairing_hint[96];
     if (state.stage == PASSPORT_MUSE_PAIRING) {
         const char *tail = strrchr(state.device_name, '-');
-        snprintf(pairing_hint, sizeof(pairing_hint), PASSPORT_TR("手机 Muse / 设置 / 设备\n选择尾号 %s", "手機 Muse / 設定 / 裝置\n選擇尾號 %s"), tail ? tail + 1 : state.device_name);
+        snprintf(pairing_hint, sizeof(pairing_hint), PASSPORT_TR("Muse / Settings / Dev\nPick ending in %s", "Muse / Settings / Dev\nPick ending in %s"), tail ? tail + 1 : state.device_name);
         detail = pairing_hint;
     }
     if (!showing_reply && (changed || now - s_clock_at >= 1000)) {
         char clock[48];
         unsigned seconds = (now - s_stage_at) / 1000;
         if (state.stage == PASSPORT_MUSE_LISTENING || state.stage == PASSPORT_MUSE_WORKING) {
-            snprintf(clock,sizeof(clock),"%s %02u:%02u",state.stage == PASSPORT_MUSE_LISTENING ? PASSPORT_TR("录音", "錄音") : "等待",seconds/60,seconds%60);
+            snprintf(clock,sizeof(clock),"%s %02u:%02u",state.stage == PASSPORT_MUSE_LISTENING ? PASSPORT_TR("REC", "REC") : "Wait",seconds/60,seconds%60);
             detail = clock;
         }
         ui_pixel_label_set_text(s_detail, detail); s_clock_at = now;
     }
     if (state.stage == PASSPORT_MUSE_READY || state.stage == PASSPORT_MUSE_REPLY)
-        action = picture_count ? PASSPORT_TR("下键看图 · 长按下取图", "下鍵看圖 · 長按下取圖") :
-                 showing_reply && s_page_count > 1 ? PASSPORT_TR("确定翻页 · 下键取图", "確定翻頁 · 下鍵取圖") : PASSPORT_TR("上键说话 · 下键取图", "上鍵說話 · 下鍵取圖");
-    if (state.stage == PASSPORT_MUSE_WORKING && !strcmp(state.detail, PASSPORT_TR("正在取图", "正在取圖"))) status = PASSPORT_TR("正在接收图片", "正在接收圖片");
+        action = picture_count ? PASSPORT_TR("Dn view · Hold Dn fetch", "Dn view · Hold Dn fetch") :
+                 showing_reply && s_page_count > 1 ? PASSPORT_TR("OK page · Dn fetch", "OK page · Dn fetch") : PASSPORT_TR("Up speak · Dn fetch", "Up speak · Dn fetch");
+    if (state.stage == PASSPORT_MUSE_WORKING && !strcmp(state.detail, PASSPORT_TR("正在取图", "正在取圖"))) status = PASSPORT_TR("Receiving image", "Receiving image");
     else if (state.stage == PASSPORT_MUSE_WORKING && !state.reply_is_answer &&
              (strstr(state.reply, "画一") || strstr(state.reply, "帮我画") ||
               strstr(state.reply, "生成图片") || strstr(state.reply, "绘制")))
-        status = PASSPORT_TR("正在绘制", "正在繪製");
+        status = PASSPORT_TR("Generating image", "Generating image");
     if (notice && (int32_t)(notice_until-now) > 0 && !strcmp(notice, PASSPORT_TR("正在收图", "正在收圖")))
-        status = PASSPORT_TR("正在接收图片", "正在接收圖片");
+        status = PASSPORT_TR("Receiving image", "Receiving image");
     if (notice && (int32_t)(notice_until-now) > 0) action = notice;
     ui_pixel_label_set_text(s_status, status);
     ui_pixel_text_color(s_status, state.stage == PASSPORT_MUSE_ERROR ? UI_DANGER : UI_TEXT);
@@ -300,7 +300,7 @@ void start() {
     s_reply = label("",154,108,UI_TEXT);
     lv_obj_set_style_text_align(s_reply,LV_TEXT_ALIGN_LEFT,0);
     lv_obj_set_style_text_line_space(s_reply,2,0);
-    s_action = ui_pixel_footer(s_screen,"",PASSPORT_TR("长按确定返回", "長按確定返回"),&buddy_font_16);
+    s_action = ui_pixel_footer(s_screen,"",PASSPORT_TR("Hold OK back", "Hold OK back"),&buddy_font_16);
     s_reply_revision=0;s_page_at=s_next_page=0;s_page_number=s_page_count=1;s_page_dirty=true;
     s_started=false;s_showing_reply=false;s_frame=-1;s_layout=-1;s_happy_until=0;s_battery_at=lv_tick_get()-5000;
     refresh();lv_screen_load(s_screen);s_timer=lv_timer_create(tick,50,nullptr);
@@ -447,8 +447,8 @@ void muse_clear_pictures() {
     bsp_lvgl_unlock();
 }
 extern const passport_app_t g_muse_app = {
-    .id = APP_ID_MUSE, .name = "Muse", .en_name = "MUSE", .desc = PASSPORT_TR("语音交给你的 Muse", "語音交給你的 Muse"),
-    .tag = "需代理", .theme_color = 0x8DA7B0,
+    .id = APP_ID_MUSE, .name = "Muse", .en_name = "MUSE", .desc = PASSPORT_TR("Voice for your Muse", "Voice for your Muse"),
+    .tag = "Proxy", .theme_color = 0x8DA7B0,
     .init = init, .start = start, .stop = stop, .on_key = key,
     .key = "muse", .in_launcher = true, .openable = true, .toggleable = true,
     .default_enabled = true, .streaming = true,
